@@ -17,7 +17,7 @@ void main() {
     vec3 col = texture2D(u_plate, v_uv).rgb * u_dim;
     vec2 g = max(u_gear.xy - p, p - u_gear.xy - u_gear.zw);
     float a = step(0.0, max(g.x, g.y));
-${kind === 'road' ? `    float inner = p.y < 350.0 ? mix(327.0, 134.8, (p.y - 84.0) / 266.0) : mix(134.8, 282.0, (p.y - 350.0) / 262.0);
+${kind === 'road' ? `    float inner = p.y < 350.0 ? mix(398.0, 205.0, (p.y - 84.0) / 266.0) : mix(205.0, 353.0, (p.y - 350.0) / 262.0);
     float side = min(p.x, 1920.0 - p.x) - max(inner + 70.0, 318.0);
     float hole = smoothstep(4.0, 150.0, side) * smoothstep(94.0, 146.0, p.y) * smoothstep(602.0, 552.0, p.y);
     // the two dials and their words stay on black
@@ -160,7 +160,7 @@ void main() {
     gl_FragColor = vec4(texture2D(u_pic, v_uv).rgb * u_dim, clamp(0.5 - d, 0.0, 1.0) * u_alive);
 }`;
 
-/** BBC BUILT / SHERGILL: white from its coverage picture, and the orange line under it. */
+/** SHOUNKI, on Track: white from its coverage picture, and the orange line under it. */
 const badge = (line) => HEAD + `uniform sampler2D u_badge;
 void main() {
     vec2 p = u_rect.xy + v_uv * u_rect.zw;

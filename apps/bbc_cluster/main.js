@@ -15,6 +15,7 @@ function start(bg) {
         const eng = new Engine({ log: bg.log, settings: bg.settings, signals, dataDir: bg.dataDir });
         if (feed && process.env.BBC_BENCH) eng.dme = require(process.env.BBC_BENCH).dme(eng);
         if (feed && process.env.BBC_BENCH) require(process.env.BBC_BENCH).nav(signals);
+        if (feed && process.env.BBC_BENCH) eng.wheel = require(process.env.BBC_BENCH).wheel;
         eng.start();
         if (feed) feed.attach({ engine: Object.assign(Object.create(eng), { simulateBc: () => eng.nextPage(), restore() {}, resume() {}, watchdogTest() {} }), settings: bg.settings });
         process.on('exit', () => { try { eng.stop(); } catch (e) { /* exiting anyway */ } });

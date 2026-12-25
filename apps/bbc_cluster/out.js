@@ -27,12 +27,13 @@ const PANEL = [0, 0, C.PANEL.w, C.PANEL.h];
 const EFFECTS = [
     { name: 'plateRoad', fs: () => S.plate('road'), rect: PANEL, z: 0, tex: ['u_plate', 'road'] },
     { name: 'plateM', fs: () => S.plate('m'), rect: PANEL, z: 0, tex: ['u_plate', 'm'] },
-    { name: 'bandL', fs: S.band, rect: [26, 78, 310, 544], z: 10 },
-    { name: 'bandR', fs: S.band, rect: [1584, 78, 310, 544], z: 10 },
+    { name: 'bandL', fs: S.band, rect: [110, 78, 300, 544], z: 10 },
+    { name: 'bandR', fs: S.band, rect: [1510, 78, 300, 544], z: 10 },
     { name: 'bandM', fs: S.band, rect: [1040, 86, 432, 516], z: 10 },
     { name: 'minis', fs: S.bars, rect: [0, 0, 8, 8], z: 11 },
     { name: 'bars', fs: S.bars, rect: [0, 0, 8, 8], z: 12 },
     { name: 'foot', fs: S.bars, rect: [0, 0, 8, 8], z: 13 },
+    { name: 'menu', fs: S.bars, rect: [0, 0, 8, 8], z: 14 },
     { name: 'pic', fs: S.pic, rect: [0, 0, 8, 8], z: 12 },
     { name: 'pic2', fs: S.pic, rect: [0, 0, 8, 8], z: 12 },
     { name: 'cover', fs: S.cover, rect: [0, 0, 8, 8], z: 12, draw: ['u_pic', COVER, COVER] },
@@ -40,7 +41,7 @@ const EFFECTS = [
     { name: 'test', fs: S.test, rect: PANEL, z: 900 },
 ];
 const ARRAYS = { u_a: 'vec4', u_b: 'vec4' };
-const SLOTS = { num: 8, lbl: 22 };             // text layers of each face: what any page needs at once, and a few more
+const SLOTS = { num: 8, lbl: 27 };             // text layers of each face: what any page needs at once, and a few more
 const TEXT_W = 640;
 const PANEL_DEF = { app: C.RENDERER.app, target: C.PANEL.target, effects: EFFECTS, slots: SLOTS };
 /** The head-up display: its own connection, so that trouble there leaves the cluster alone. */

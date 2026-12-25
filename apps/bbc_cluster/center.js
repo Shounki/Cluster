@@ -2,7 +2,7 @@
 /**
  * center.js - the app on the centre screen, laid out after iDrive 8: an icon rail, slanted tiles, orange only. Node 8.
  *
- * Six pages: Home (three tiles, each any of nine widgets), Sport gauges, My car, Media, Navigation and Theme (on / off,
+ * Six pages: Home (a row of up to twelve slanted widgets: pull it sideways, tap to open, dots to swap, move or remove), Sport gauges, My car, Media, Navigation and Theme (on / off,
  * which look, demo, what the car sends). Every control takes a tap and the iDrive controller (the kit's targets).
  * It shows the engine's values and only changes this app's own settings. There is no control here for the music or
  * CarPlay itself: no way to give them orders is known.
@@ -31,8 +31,11 @@ function paint(a) {
 }
 const DIM = [120, 110, 104, 255], WH = [246, 241, 234, 255];
 const PAGES = ['home', 'gauges', 'car', 'media', 'nav', 'theme'];
-const WIDGETS = [['car', 'My car'], ['nav', 'Navigation'], ['media', 'Media'], ['gauges', 'Sport gauges'], ['tires', 'Tires'], ['g', 'G-meter'], ['roll', 'Roll timer'], ['trip', 'Trip'], ['temps', 'Temperatures']];
-const OPENS = { car: 'car', nav: 'nav', media: 'media', gauges: 'gauges', tires: 'car', g: 'gauges', roll: 'gauges', trip: 'car', temps: 'gauges' };
+const WIDGETS = [['car', 'My car'], ['nav', 'Navigation'], ['media', 'Media'], ['gauges', 'Sport gauges'], ['tires', 'Tires'], ['g', 'G-meter'], ['roll', 'Roll timer'], ['trip', 'Trip'], ['temps', 'Temperatures'], ['clock', 'Clock and date'], ['outside', 'Outside and range'], ['setup', 'M setup']];
+/** The home row: a tile's width, the step from one to the next, and how many there can be. */
+const TW = 424, STEP = 446, SLOTS = 12, HX = 120, CLIP = [108, 1590], TILE = ['car', 'nav', 'media', 'setup', 'gauges', 'tires', 'temps', 'clock'];
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const OPENS = { car: 'car', nav: 'nav', media: 'media', gauges: 'gauges', tires: 'car', g: 'gauges', roll: 'gauges', trip: 'car', temps: 'gauges', clock: 'theme', outside: 'car', setup: 'car' };
 const LOOKS = [['m', 'M1 / M2'], ['mmode', 'M Mode button'], ['road', 'Road'], ['sport', 'Sport'], ['track', 'Track']];
 const LEVELS = { KOMFORT: 'Comfort', SPORT: 'Sport', SPORT_PLUS: 'Sport Plus', none: '--' };
 const num = (v) => typeof v === 'number' && isFinite(v), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), DASH = '--';
@@ -74,6 +77,17 @@ function car(id, frame, bg, half) {
 }
 /** A bar leaning right: x its bottom left corner, lean px over its height. */
 const slant = (cv, x, y0, y1, w, lean, c) => cv.quad([[x + lean, y0], [x + w + lean, y0], [x + w, y1], [x, y1]], c);
+/** The part of a shape between x = CLIP[0] and CLIP[1]: nothing of the row reaches past the page. */
+function clip(p) {
+    [[CLIP[0], 1], [CLIP[1], -1]].forEach((e) => {
+        const o = [], inn = (q) => (q[0] - e[0]) * e[1] >= 0;
+        p.forEach((q, k) => { const n = p[(k + 1) % p.length], a = inn(q), b = inn(n); if (a) o.push(q); if (a !== b) o.push([e[0], q[1] + (n[1] - q[1]) * (e[0] - q[0]) / (n[0] - q[0])]); });
+        p = o;
+    });
+    return p;
+}
+/** A convex shape of any number of corners, from the four-cornered ones the renderer has. */
+const fill = (cv, p, c) => { for (let k = 1; k + 1 < p.length; k += 2) cv.quad([p[0], p[k], p[k + 1], p[k + 2] || p[k + 1]], c); };
 /** Redline's arrows want a canvas; this is as much of one as they use. */
 const pen = (cv) => ({ line: (a, b, c, d, w, k) => cv.line(a, b, c, d, w, k), circle: (x, y, r, k) => cv.circle(x, y, r, k), arc: (x, y, a, b, c, d, k) => cv.arc(x, y, a, b, c, d, k), fillRect: (x, y, w, h, k) => cv.fillRect(x, y, w, h, k),
     triangle: (p, k) => cv.quad([p[0], p[1], p[2], p[2]], k), text: (s, x, y, z, k, o) => cv.text(s, x, y, z, k, L(o)), textWidth: (s, z, o) => cv.textWidth(s, z, L(o)) });
@@ -90,18 +104,35 @@ const ICON = {
     g(cv, x, y, c) { cv.arc(x, y, 19, 22, 0, 360, c); cv.line(x - 20, y, x + 20, y, 2, c); cv.line(x, y - 20, x, y + 20, 2, c); cv.circle(x + 7, y - 7, 5, c); },
     roll(cv, x, y, c) { cv.arc(x, y + 3, 17, 21, 0, 360, c); cv.fillRect(x - 6, y - 25, 12, 5, c); cv.line(x, y + 3, x, y - 7, 4, c); },
     trip(cv, x, y, c) { cv.line(x - 8, y - 20, x - 18, y + 20, 4, c); cv.line(x + 8, y - 20, x + 18, y + 20, 4, c);[-16, -2, 12].forEach((q) => cv.fillRect(x - 2, y + q, 4, 8, c)); },
+    clock(cv, x, y, c) { cv.arc(x, y, 18, 22, 0, 360, c); cv.line(x, y, x, y - 13, 4, c); cv.line(x, y, x + 10, y + 5, 4, c); },
+    outside(cv, x, y, c) { cv.circle(x, y, 10, c); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; cv.line(x + Math.cos(a) * 15, y + Math.sin(a) * 15, x + Math.cos(a) * 22, y + Math.sin(a) * 22, 4, c); } },
+    setup(cv, x, y, c) { [16, 26, 36].forEach((h, k) => cv.quad([[x - 20 + k * 15, y + 18 - h], [x - 9 + k * 15, y + 18 - h], [x - 12 + k * 15, y + 18], [x - 23 + k * 15, y + 18]], c)); },
     temps(cv, x, y, c) { cv.roundRect(x - 6, y - 22, 12, 32, 6, c); cv.circle(x, y + 13, 10, c); [-14, -6, 2].forEach((q) => cv.fillRect(x + 11, y + q, 9, 3, c)); },
 };
 
 class Center {
-    constructor(ctx, eng) { this.ctx = ctx; this.eng = eng; this.page = 'home'; this.pick = null; this.note = ''; this.noteAt = 0; this.frame = 0; this.spin = false; this.n = 0; this.wrap = eng ? eng.guard.guard : (n, f) => f; }
+    constructor(ctx, eng) { this.ctx = ctx; this.eng = eng; this.page = 'home'; this.pick = null; this.note = ''; this.noteAt = 0; this.frame = 0; this.spin = false; this.n = 0; this.sx = 0; this.sTo = 0; this.sAt = 0; this.hot = 0; this.wrap = eng ? eng.guard.guard : (n, f) => f; }
     start() {
         this.loop = this.ctx.loop('MAIN', 15, () => this.wrap('page', () => this.draw())());
         this.kick = () => { this.n = 0; if (this.loop && this.loop.kick) this.loop.kick(); };
+        const d = this.ctx.display;
+        // the wheel menu needs the renderer's word that the car's own list can be held shut; the bench brings its own
+        if (this.eng && !this.eng.wheel && d && d.wheel) this.eng.wheel = { hold: (on) => d.wheel(on), available: () => d.wheelAvailable() };
+        if (this.ctx.onScroll) this.ctx.onScroll((v, how) => this.pull(v, how));
         if (this.eng) this.eng.on('status', () => { if (this.page === 'theme') this.kick(); });
         if (this.ctx.settings.onChange) this.ctx.settings.onChange(this.kick);
     }
     go(p) { this.page = p; this.pick = null; this.spin = false; }
+    slots() { const a = []; for (let n = 1; n <= SLOTS; n++) { const w = this.get('tile' + n) || TILE[n - 1] || 'none'; if (WIDGETS.some((q) => q[0] === w)) a.push({ n, w }); } return a; }
+    far() { return Math.max(0, (this.slots().length + (this.slots().length < SLOTS ? 1 : 0) - 3) * STEP); }
+    /** The row pulled by a finger (px) or turned by the controller ('step': tiles). False at its end. */
+    pull(v, how) {
+        if (this.page !== 'home' || this.pick) return false;
+        const max = this.far(), step = how === 'step', to = clamp(step ? (Math.round(this.sTo / STEP) + (v > 0 ? 1 : -1)) * STEP : this.sTo + v, 0, max), moved = to !== this.sTo;
+        this.sTo = to; if (!step) { this.sx = to; this.sAt = Date.now(); }
+        if (moved && this.kick) this.kick();
+        return moved;
+    }
     get(k) { return this.ctx.settings.get(k); }
     say(s) { if (s) { this.note = s; this.noteAt = Date.now(); } }
     press(cv, x, y, w, h, key, run, r) { cv.target(x, y, w, h, () => { this.wrap('button ' + key, run)(); this.kick(); }, key, r === undefined ? 10 : r); }
@@ -115,12 +146,15 @@ class Center {
         if (this.n++ % (live ? 1 : 4)) return null;
         if (this.spin) this.frame = (this.frame + 1) % 36;
         paint(Accent.get(this.get('color')));
-        const cv = this.ctx.canvas(W, H), e = this.eng, wants = this.page === 'gauges' || this.page === 'car' || (this.page === 'home' && [1, 2, 3].some((k) => ['gauges', 'temps'].indexOf(this.get('tile' + k)) >= 0));
+        const cv = this.ctx.canvas(W, H), e = this.eng, wants = this.page === 'gauges' || this.page === 'car' || (this.page === 'home' && this.slots().some((q, k) => ['gauges', 'temps'].indexOf(q.w) >= 0 && Math.abs(k * STEP - this.sx - STEP) < 1.6 * STEP));
         const i = e ? e.glance(wants) : null, st = e ? e.status() : null;
         cv.clear(C.bg);
         G.frame(cv, this.ctx.theme(), [], -1, [{ text: st && st.showing ? st.look.toUpperCase() : 'BMW CLUSTER', color: st && st.showing ? C.on : C.dim }]);
-        this.rail(cv);
+        // the home row slides sideways, for a finger and for the controller's knob
+        const row = this.page === 'home' && !this.pick && !!i; if (d) d.scrollX = row; cv.scroll = row;
+        if (!row) this.rail(cv);
         if (this.page === 'theme' || !i) this.themePage(cv, st); else if (this.pick) this.picker(cv); else this[this.page + 'Page'](cv, i);
+        if (row) this.rail(cv);
         if (this.note && Date.now() - this.noteAt < 4000) { cv.roundRect(560, 444, 600, 48, 24, C.note); cv.text(this.note, 860, 475, 20, C.text, L({ align: 'center' })); }
         return this.ctx.ui.image('MAIN_GFX', cv);
     }
@@ -136,22 +170,40 @@ class Center {
 
     /* ---- Home ---- */
     homePage(cv, i) {
-        const edge = [X0, 610, 1070, X1], at = (k, y) => (k === 0 || k === 3 ? edge[k] : edge[k] + LEAN * (0.5 - (y - Y0) / (Y1 - Y0)));
-        [1, 2, 3].forEach((n, k) => {
-            const w = this.get('tile' + n) || ['car', 'nav', 'media'][k], bg = k === 0 ? C.brown : k === 1 ? '#191716' : C.card;
-            cv.quad([[at(k, Y0), Y0], [at(k + 1, Y0), Y0], [at(k + 1, Y1), Y1], [at(k, Y1), Y1]], bg);
-            const box = { bg, l: (y) => at(k, y) + (k ? 44 : 28), r: (y) => at(k + 1, y) - 28, cx: (y) => (at(k, y) + at(k + 1, y)) / 2 + (k ? 8 : 0) };
-            this.press(cv, edge[k] + (k ? 80 : 0), Y0, edge[k + 1] - edge[k] - (k ? 80 : 0) - (k < 2 ? 80 : 0), 370, 'tile' + n, () => this.go(OPENS[w]), 0);
-            this['w_' + w](cv, i, box);
-            const x = box.l(486), name = WIDGETS.find((q) => q[0] === w)[1].toUpperCase();
-            cv.text(name, x + 22, 446, 30, C.text, L({ font: 'bold' }));
-            cv.text(this.sub(w, i), x + 6, 480, 21, C.dim, L());
-            const bx = at(k + 1, 486) - (k === 2 ? 66 : 74);
-            [0, 1, 2].forEach((q) => cv.circle(bx + 14 + q * 13, 474, 4, C.dim));
-            this.press(cv, bx - 14, 440, 72, 66, 'change' + n, () => { this.pick = n; }, 10);
+        const S = this.slots(), n = S.length, max = this.far();
+        this.sTo = clamp(this.sTo, 0, max);
+        if (Date.now() - this.sAt > 220) { this.sTo = clamp(Math.round(this.sTo / STEP) * STEP, 0, max); this.sx += (this.sTo - this.sx) * 0.45; if (Math.abs(this.sTo - this.sx) < 2) this.sx = this.sTo; }
+        const still = this.sx === this.sTo, all = n < SLOTS ? S.concat([{ n: 0, w: '+' }]) : S;
+        const mix = (a, b, f) => { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16); return '#' + [16, 8, 0].map((z) => ('0' + Math.round(((p >> z) & 255) * (1 - f) + ((q >> z) & 255) * f).toString(16)).slice(-2)).join(''); };
+        all.forEach((q, k) => {
+            const x = HX + k * STEP - this.sx;
+            if (x > CLIP[1] || x + TW + LEAN < CLIP[0]) return;
+            const at = (y) => x + LEAN * (Y1 - y) / (Y1 - Y0), hot = q.w !== '+' && q.n === (this.hot || S[0].n), bg = mix(C.brown, C.on, hot ? 0.34 : 0.1);
+            const p = clip([[at(Y0), Y0], [at(Y0) + TW, Y0], [at(Y1) + TW, Y1], [at(Y1), Y1]]);
+            if (p.length > 2) fill(cv, p, bg);
+            // a lighter band on the slant, and a bright edge: wide on the tile used last
+            const strip = (a, w, c) => { const e = clip([[at(Y0) + a, Y0], [at(Y0) + a + w, Y0], [at(Y1) + a + w, Y1], [at(Y1) + a, Y1]]); if (e.length > 2) fill(cv, e, c); };
+            strip(TW - 20, hot ? 14 : 4, hot ? C.on : mix(bg, C.on, 0.5)); if (hot) strip(TW - 3, 3, C.on2);
+            // what is in a tile shows while the tile is on the page; the rail is drawn over its left edge
+            if (x < CLIP[0] - 90 || at(Y0) + TW > CLIP[1] + 6) return;
+            const box = { bg, l: (y) => at(y) + 30, r: (y) => at(y) + TW - 24, cx: (y) => at(y) + TW / 2 };
+            if (q.w === '+') {
+                cv.fillRect(box.cx(230) - 60, 226, 120, 9, C.text); cv.fillRect(box.cx(230) - 4.5, 170, 9, 120, C.text); cv.text('Add a widget', box.cx(400), 400, 28, C.text, L({ align: 'center', font: 'bold' }));
+                if (still) this.press(cv, x + 100, Y0, TW - 50, 440, 'add', () => { this.pick = this.free(); }, 0);
+                return;
+            }
+            if (still) this.press(cv, x + 100, Y0, TW - 50, 372, 'tile' + q.n, () => { this.hot = q.n; this.go(OPENS[q.w]); }, 0);
+            this['w_' + q.w](cv, i, box);
+            cv.text(WIDGETS.find((v) => v[0] === q.w)[1].toUpperCase(), box.l(446), 446, 29, C.text, L({ font: 'bold' }));
+            cv.text(this.fit(cv, this.sub(q.w, i), 21, TW - 130), box.l(480), 480, 21, C.dim, L());
+            const bx = at(474) + TW - 84;
+            [0, 1, 2].forEach((v) => cv.circle(bx + 14 + v * 13, 474, 4, C.dim));
+            if (still) this.press(cv, bx - 14, 440, 72, 66, 'change' + q.n, () => { this.pick = q.n; }, 10);
         });
-        [1, 2].forEach((k) => { const a = at(k, Y0), b = at(k, Y1); cv.quad([[a - 8, Y0], [a + 5, Y0], [b + 5, Y1], [b - 8, Y1]], C.on); cv.quad([[a + 12, Y0], [a + 18, Y0], [b + 18, Y1], [b + 12, Y1]], C.off); });
+        // where in the row this is
+        if (max > 0) { const w = 260, f = 3 / all.length; cv.fillRect(720, 36, w, 3, C.track); cv.fillRect(720 + (w - w * f) * this.sx / max, 36, w * f, 3, C.on); }
     }
+    free() { for (let n = 1; n <= SLOTS; n++) if (!this.slots().some((q) => q.n === n)) return n; return SLOTS; }
     sub(w, i) {
         const t = i.t, n = i.nav.show ? turnText(i.nav.show) : null;
         switch (w) {
@@ -163,10 +215,13 @@ class Center {
             case 'g': return 'Peak ' + (num(i.gPeak) ? i.gPeak.toFixed(2) : DASH) + ' g';
             case 'roll': return 'Best ' + (num(i.roll.a.best) ? i.roll.a.best.toFixed(2) + ' s' : DASH);
             case 'trip': return 'Since start';
+            case 'clock': return DAYS[new Date().getDay()];
+            case 'outside': return 'Range ' + (num(t.rangeKm) ? Math.round(t.rangeKm / KMH) + ' mi' : DASH);
+            case 'setup': return i.m ? 'M' + i.m + ' on' : 'M1 / M2 off';
             default: return 'Outside ' + degF(t.outside);
         }
     }
-    w_car(cv, i, b) { car(CAR_SMALL, 6, b.bg, true); const w = 430; cv.image(CAR_SMALL, b.cx(200) - w / 2 - 6, 96, w, w / 2); }
+    w_car(cv, i, b) { car(CAR_SMALL, 6, b.bg, true); const w = 330; cv.image(CAR_SMALL, b.cx(212) - w / 2, 130, w, w / 2); }
     w_nav(cv, i, b) {
         const m = i.nav.show;
         if (!m) { ICON.nav(cv, b.cx(230), 220, C.track); return; }
@@ -184,7 +239,7 @@ class Center {
     stripes(cv, x, y0, y1, w) { const h = y1 - y0, l = h * 0.32; [[0, C.s1], [0.2, C.s2], [0.4, C.s3], [0.58, C.s4], [0.8, C.s5]].forEach((q, k, a) => slant(cv, x + q[0] * w, y0, y1, ((a[k + 1] ? a[k + 1][0] : 1) - q[0]) * w, l, q[1])); }
     w_media(cv, i, b) {
         const m = i.media, x = b.l(330) - 10;
-        if (!this.cover(cv, i, b.cx(150) - 92, 64, 190)) this.stripes(cv, b.cx(150) - 100, 76, 236, 150);
+        if (!this.cover(cv, i, b.cx(150) - 95, 64, 190)) this.stripes(cv, b.cx(150) - 100, 76, 236, 150);
         if (!m || !m.title) return;
         cv.text(this.fit(cv, m.title, 32, b.r(300) - x - 12), x + 12, 300, 32, C.text, L({ font: 'bold' }));
         cv.text(this.fit(cv, m.artist || '', 23, b.r(334) - x), x, 334, 23, C.dim, L());
@@ -194,7 +249,7 @@ class Center {
     w_gauges(cv, i, b) {
         const p = i.power || {};
         [['HP', p.hp, 800, int(p.hp)], ['TQ', p.tq, 800, int(p.tq)], ['PSI', i.boost.actual, PSI, f1(i.boost.actual)]].forEach((v, k) => {
-            const x = b.l(350) + 14 + k * 104, f = num(v[1]) ? clamp(v[1] / v[2], 0, 1) : 0;
+            const x = b.l(350) + 4 + k * 108, f = num(v[1]) ? clamp(v[1] / v[2], 0, 1) : 0;
             slant(cv, x, 122, 350, 56, 72, C.track); if (f > 0) slant(cv, x, 350 - 228 * f, 350, 56, 72 * f, k > 1 ? C.on2 : C.on);
             cv.text(v[3], x + 104, 108, 34, C.text, L({ font: 'bold', align: 'center' })); cv.text(v[0], x + 20, 382, 22, C.dim, L({ align: 'center' }));
         });
@@ -223,16 +278,45 @@ class Center {
     }
     w_temps(cv, i, b) { [['Coolant', i.t.coolant], ['Oil', i.t.oil], ['Intake', i.boost.iat]].forEach((q, k) => { const y = 140 + k * 90; cv.text(q[0], b.l(y), y - 2, 26, C.dim, L()); cv.text(degF(q[1]), b.r(y), y, 50, C.text, L({ font: 'bold', align: 'right' })); }); }
 
+    w_clock(cv, i, b) {
+        const d = new Date();
+        cv.text(i.clock || DASH, b.cx(150), 160, 60, C.text, L({ font: 'bold', align: 'center' }));
+        cv.text(String(d.getDate()), b.cx(310), 330, 140, C.on, L({ font: 'bold', align: 'center' })); cv.text(MONTHS[d.getMonth()] + ' ' + d.getFullYear(), b.cx(385), 385, 27, C.text, L({ align: 'center' }));
+    }
+    w_outside(cv, i, b) {
+        const t = i.t; cv.text(degF(t.outside), b.cx(200), 220, 96, C.text, L({ font: 'bold', align: 'center' }));
+        const x = b.l(330), w = TW - 100, f = num(t.fuel) ? clamp(t.fuel, 0, 1) : 0;
+        cv.text('Fuel', x, 312, 24, C.dim, L()); cv.text(num(t.fuel) ? Math.round(f * 100) + ' %' : DASH, x + w, 312, 28, C.text, L({ font: 'bold', align: 'right' }));
+        cv.fillRect(x, 330, w, 10, C.track); cv.fillRect(x, 330, w * f, 10, C.on); [1, 2, 3].forEach((k) => cv.fillRect(x + w * k / 4 - 1, 330, 3, 10, b.bg));
+    }
+    w_setup(cv, i, b) {
+        [['Engine', 'engine'], ['Chassis', 'chassis'], ['Steering', 'steering'], ['Brakes', 'brakes']].forEach((q, k) => {
+            const y = 112 + k * 80, x = b.l(y), n = i.levels && i.levels[q[1]] || 0;
+            cv.text(q[0], x, y, 23, C.dim, L()); cv.text(['--', 'COMFORT', 'SPORT', 'SPORT PLUS'][n], x + 330, y, 25, C.text, L({ font: 'bold', align: 'right' }));
+            [0, 1, 2].forEach((v) => slant(cv, x - 6 + v * 113, y + 14, y + 21, 108, 2, v < n ? C.on : C.track));
+        });
+    }
+    /** Two widgets change places. */
+    swap(d) {
+        const S = this.slots(), k = S.findIndex((q) => q.n === this.pick), o = S[k + d];
+        if (k < 0 || !o) return;
+        this.ctx.settings.set('tile' + o.n, S[k].w); this.ctx.settings.set('tile' + S[k].n, o.w); this.pick = o.n;
+    }
+
     picker(cv) {
-        cv.text('CHOOSE A WIDGET FOR TILE ' + this.pick, 128, 76, 26, C.dim, L());
-        this.button(cv, 1428, 46, 150, 44, 'Cancel', false, 'cancel', () => { this.pick = null; });
-        const now = this.get('tile' + this.pick);
+        const S = this.slots(), at = S.findIndex((q) => q.n === this.pick);
+        cv.text(at < 0 ? 'ADD A WIDGET' : 'WIDGET ' + (at + 1) + ' OF ' + S.length, 128, 76, 26, C.dim, L());
+        if (at > 0) this.button(cv, 700, 46, 170, 48, 'Move left', false, 'left', () => this.swap(-1));
+        if (at >= 0 && at < S.length - 1) this.button(cv, 882, 46, 170, 48, 'Move right', false, 'right', () => this.swap(1));
+        if (at >= 0 && S.length > 1) this.button(cv, 1064, 46, 170, 48, 'Remove', false, 'remove', () => { this.ctx.settings.set('tile' + this.pick, 'none'); this.pick = null; });
+        this.button(cv, 1408, 46, 170, 48, 'Done', true, 'cancel', () => { this.pick = null; });
+        const now = at < 0 ? '' : S[at].w;
         WIDGETS.forEach((q, k) => {
-            const y = 104 + Math.floor(k / 3) * 137, x = 128 + (2 - Math.floor(k / 3)) * 44 + (k % 3) * 462, on = q[0] === now, w = 446;
-            slant(cv, x, y, y + 125, w - 44, 44, on ? C.on : C.card);
-            ICON[q[0]](cv, x + 84, y + 62, on ? C.ink : C.text, on ? C.on : C.card);
-            cv.text(q[1], x + 132, y + 72, 28, on ? C.ink : C.text, L({ font: 'bold' }));
-            this.press(cv, x + 20, y, w - 44, 125, 'pick ' + q[0], () => { this.ctx.settings.set('tile' + this.pick, q[0]); this.pick = null; }, 0);
+            const y = 108 + Math.floor(k / 4) * 134, x = 122 + (2 - Math.floor(k / 4)) * 44 + (k % 4) * 344, on = q[0] === now, w = 330;
+            slant(cv, x, y, y + 122, w - 44, 44, on ? C.on : C.card);
+            ICON[q[0]](cv, x + 66, y + 61, on ? C.ink : C.text, on ? C.on : C.card);
+            cv.text(this.fit(cv, q[1], 24, w - 140), x + 106, y + 70, 24, on ? C.ink : C.text, L({ font: 'bold' }));
+            this.press(cv, x + 20, y, w - 44, 122, 'pick ' + q[0], () => { const add = at < 0; this.ctx.settings.set('tile' + this.pick, q[0]); this.pick = null; if (add) this.sTo = this.far(); }, 0);
         });
     }
 

@@ -9,6 +9,7 @@ const I = {
     MD: 'de.bmw.infotainment.misc.MDrive', CC: 'de.bmw.infotainment.checkcontrol.CheckControlMaster', KI2: 'de.bmw.infotainment.KombiInterface_2', KIF: 'de.bmw.infotainment.KombiIF',
     ENV: 'de.bmw.infrastructure.EnvironmentalInformation', LIGHT: 'de.bmw.body.Light', VEH: 'de.bmw.infotainment.vehicle.Vehicle', TPMS: 'de.bmw.infotainment.vehicle.TPMS',
     FES: 'de.bmw.infotainment.drivingexcitement.FES', DOORS: 'de.bmw.body.DoorsWindowsRoofMirrors', COND: 'de.bmw.infrastructure.VehicleCondition', MEDIA: 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState',
+    WHEEL: 'de.bmw.infotainment.controlelements.SteeringWheelPushButton',
 };
 const SUBS = [
     [I.V2, '1', ['statusCarSpeed2']], [I.CDS, '1', ['statusEngineSpeed2', 'statusEngineTemperature']], [I.VI, '1', ['statusGearboxDrive', 'DataPowerTrain2']],
@@ -18,6 +19,7 @@ const SUBS = [
     [I.CDS2, '1', ['statusLongitudinalAccelerationMassCenter', 'statusLateralAccelerationMassCenter']],
     [I.TPMS, '1', ['statusTyrePressure', 'statusTyreTemperature']], [I.DOORS, '1', ['CentralLockingSystemAndPanelStatus']], [I.COND, '1', ['VehicleCondition']],
     [I.FES, '1', ['statusActualValueTorque2']],
+    [I.WHEEL, '1', ['statusSpecialFunctionButton', 'statusRotarySteps', 'statusRotaryPress']],
     [I.MEDIA, 'HMI_CID', ['playerMetadata', 'mainMenuMetadata', 'trackProgress']],
 ];
 const POLL = { speed: [I.V2, 'statusCarSpeed2'], rpm: [I.CDS, 'statusEngineSpeed2'], torque: [I.FES, 'statusActualValueTorque2'], tyreP: [I.TPMS, 'statusTyrePressure'], tyreT: [I.TPMS, 'statusTyreTemperature'] };

@@ -51,7 +51,7 @@ function buildHud(i) {
         if (!sport && n.metres !== null && n.metres < 402) { const h = 100 * clamp(n.metres / 402, 0, 1); bar(X1 - 9, 232, 9, 100, 0, 3, 0.6); bar(X1 - 9, 332 - h, 9, h, 0, 1); }
         key = JSON.stringify([turn.kind, turn.dir, turn.geom, turn.exit, turn.exitAngle, turn.side, turn.flag, turn.lanes]);
     } else if (!mapPage) page(i, sport, { text, big, bar, L });
-    if (sport && !mapPage) {
+    if (sport && !mapPage && i.page !== 'min') {
         const b = i.boost, y = 306;
         text('b1', 'Boost', X0, y - 9, 21, W); big('b2', f1(b.actual) + ' / ' + f1(b.target) + ' psi', X1, y - 9, 24, W, 'right');
         bar(X0, y, 296, 13, 0.25, 3, 0.7, 74);

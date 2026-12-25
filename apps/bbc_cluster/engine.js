@@ -29,6 +29,7 @@ const { Out } = require('./out');
 const { Hud } = require('./hud');
 const { NavFeed } = require('./nav_feed');
 const { Cover } = require('./cover');
+const { WheelMenu } = require('./menu');
 const Media = require('./media');
 const Accent = require('./accent');
 const T = C.TIMING, num = (v) => typeof v === 'number' && isFinite(v);
@@ -45,7 +46,9 @@ class Engine extends EventEmitter {
         this.guard = Gd.createErrorGuard({ log: this.log, now: this.now });
         this.guard.onTrip(() => { this.log.error('stopped after repeated errors'); });
         this.guard.onError(() => { if (this.out) { try { this.out.setShown(false, false); } catch (e) { /* hiding anyway */ } } });
-        this.pageAt = { road: 'map', sport: 'boost', track: 'roll' };
+        this.wheel = null;      // { hold(on), available() }: the centre screen's connection to the renderer (center.js)
+        this.menu = new WheelMenu((side, d) => (side ? this.nextHud(d) : this.nextPage(d)));
+        this.pageAt = { road: 'map', sport: 'speed', track: 'roll' };
         this.decision = { show: false, reason: 'starting', close: false };
         this.media = null; this.demo = null; this.test = false; this.out = null; this.killed = false; this.gPeak = null; this.cc = null; this.ccNewAt = null; this.ccSeen = false; this.ccMsg = null; this.door = false; this.wasCold = false;
         this.gearIn = {}; this.gearSel = ''; this.metaIn = {}; this.lookNow = 'road'; this.stillAt = null; this.glideAt = 0; this.armAt = 0; this.heldUntil = null; this.dmeAt = -1e12; this.ticks = 0; this.gaugesAt = -1e12; this.pickAt = -1e12;
@@ -63,6 +66,7 @@ class Engine extends EventEmitter {
         this.log.info('BBC Cluster started');
     }
     stop() {
+        this._hold(false);
         this.stopped = true; clearTimeout(this.timer); clearInterval(this.killTimer); this.map.stop();
         if (this.sig) this.sig.stop();
         if (this.nav) this.nav.stop();
@@ -144,6 +148,7 @@ class Engine extends EventEmitter {
             }
             case 'playerMetadata': if (Media.front(v)) { this.metaIn.player = v; this._meta(); } break;
             case 'mainMenuMetadata': if (Media.front(v)) { this.metaIn.main = v; this._meta(); } break;
+            case 'statusSpecialFunctionButton': case 'statusRotarySteps': case 'statusRotaryPress': this.menu.feed(f, v, now, this.held); break;
             case 'trackProgress': this._progress(v); break;
             default: break;
         }
@@ -176,12 +181,32 @@ class Engine extends EventEmitter {
     }
 
     /* ---- pages ---- */
-    nextPage() {
+    nextPage(d) {
         // only while the theme is up: a press on BMW's own cluster is BMW's
         if (!this.decision.show && !this.demo) return;
         const l = V.pagesFor(this.lookNow), i = l.indexOf(this.pageAt[this.lookNow]);
-        this.pageAt[this.lookNow] = l[(i + 1) % l.length];
+        this.pageAt[this.lookNow] = l[(i + (d || 1) + l.length) % l.length];
         this.pickAt = this.now();
+    }
+    /** The head-up display's own page: 'same' follows the cluster's. It is a setting, so it stays. */
+    nextHud(d) {
+        const l = V.HUD_PAGES, i = Math.max(0, l.indexOf(this.get('hudPage')));
+        this.settings.set('hudPage', l[(i + d + l.length) % l.length]);
+        this.pickAt = this.now();
+    }
+    hudPage() { const p = this.get('hudPage'); return !p || p === 'same' || V.HUD_PAGES.indexOf(p) < 0 ? this.pageAt[this.lookNow] : p; }
+    /** The wheel is ours only while the theme shows, the setting is on and the car's own list can really be held shut. */
+    _hold(on) {
+        const w = this.wheel; let ok = false;
+        try { ok = !!(on && w && w.available() === true); if (w && ok !== !!this.held) w.hold(ok); } catch (e) { ok = false; this.log.warn('wheel: ' + (e && e.message)); }
+        if (ok !== !!this.held) this.log.info('steering wheel menu: ' + (ok ? 'on' : 'off'));
+        this.held = ok;
+        if (!ok) this.menu.close();
+    }
+    _wheelText() {
+        if (this.get('wheelMenu') === false) return 'off in the settings';
+        const a = this.wheel ? this.wheel.available() : null;
+        return a === true ? (this.held ? 'ready' : 'waits for the theme') + (this.menu.seen ? ', wheel seen' : ', wheel not seen yet') : a === false ? 'needs Controller gate 1.3.0 or newer: BC only' : 'no answer from the renderer yet: BC only';
     }
 
     /* ---- the decision ---- */
@@ -214,11 +239,12 @@ class Engine extends EventEmitter {
         this.lookNow = this.demo ? this.demo.look : this.m.look(this.get('look') || 'm');
         const d = this.decision = this.sup.decide(this._state(now), now);
         if (d.close) { if (this.out) { this.out.stop(); this.out = null; } } else if (!this.out) { this.out = new this.OutClass({ log: this.log, now: this.now, socket: this.socket }); this.out.start(); }
+        this._hold(d.show && this.get('wheelMenu') !== false && !this.test);
         this.map.hostState = this.out ? this.out.hostState : '';
         // the HUD has the boost in every Sport and Track page, the centre screen's gauges when they are open
-        const page = this.pageAt[this.lookNow], boost = page === 'boost' || page === 'roll' || (this.lookNow !== 'road' && !!this.hud.out) || now - this.gaugesAt < 1000;
+        const page = this.pageAt[this.lookNow], hp = this.hudPage(), boost = page === 'boost' || page === 'roll' || (hp === 'boost' && !!this.hud.out) || (this.lookNow !== 'road' && !!this.hud.out) || now - this.gaugesAt < 1000;
         if (boost && (d.show || now - this.gaugesAt < 1000)) this.dmeAt = now;
-        if ((page === 'boost' && d.show || now - this.gaugesAt < 1000) && !(t.validAt('torque') !== null && now - t.validAt('torque') < 250)) this.sig.poll('torque');
+        if (((page === 'boost' || hp === 'boost') && d.show || now - this.gaugesAt < 1000) && !(t.validAt('torque') !== null && now - t.validAt('torque') < 250)) this.sig.poll('torque');
         this.dme.tick(this.get('engineReads') !== false && !this.demo && now - this.dmeAt < DME_LINGER && t.get('rpm') > 400);
         // stepping aside is never put off to a later tick
         if (this.out && !d.show && this.out.shown) this.out.setShown(false, false);
@@ -231,7 +257,7 @@ class Engine extends EventEmitter {
             this.out.apply(this.view);
             if (d.show && now - this.armAt >= T.watchdogArmMs) { this.armAt = now; this.out.watchdog(true); }
         });
-        this.hud.tick(this.get('hud') !== false, d.show && !this.test && this.out && this.out.state().target === 'shown', this.viewIn);
+        this.hud.tick(this.get('hud') !== false, d.show && !this.test && this.out && this.out.state().target === 'shown', this.viewIn && Object.assign({}, this.viewIn, { page: this.viewIn.hudPage }));
         const key = d.reason + this.lookNow;
         if (key !== this.key || this.ticks % 30 === 0) { if (key !== this.key) this.log.info('status: ' + (d.show ? 'showing ' + this.lookNow : d.reason)); this.key = key; this.emit('status'); }
     }
@@ -262,6 +288,8 @@ class Engine extends EventEmitter {
         if (this.demo) { const d = this.demo.values(now); i = Object.assign(i, { saved: false }, d, { t: Object.assign({}, T_, d.t), demo: true }); }
         i.nav = this.demo ? { show: null, metres: null, giveWay: false } : this.nav ? this.nav.get() : { show: null, metres: null, giveWay: false };
         i.picked = now - this.pickAt < PICK_MS;      // a page just asked for: a near turn waits
+        i.hudPage = this.demo && !this.get('hudPage') ? i.page : this.get('hudPage') && this.get('hudPage') !== 'same' ? this.hudPage() : i.page;
+        i.menu = this.menu.isOpen(now) ? { side: this.menu.side, page: V.PAGES[i.page], hud: V.HUD_NAMES[this.get('hudPage')] || V.HUD_NAMES.same } : null;
         i.acc = Accent.get(this.get('color'));
         i.opt = { speed: this.get('hudSpeed') === true, x: Number(this.get('hudX')) || 0, y: Number(this.get('hudY')) || 0 };
         this.viewIn = i;
@@ -285,7 +313,7 @@ class Engine extends EventEmitter {
             showing: d.show, reason: Gd.REASONS[d.reason] || d.reason, detail: d.reason === 'layerError' && o ? o.layerError : '', look: this.lookNow, page: V.PAGES[this.pageAt[this.lookNow]], demo: !!this.demo, test: this.test, parked: this._parked(now),
             lines: [
                 ['M buttons', this.m.seen ? (this.m.m ? 'M' + this.m.m + ' on' : 'off') : 'not seen yet: press M1 or M2 once'], ['M signal', this.m.raw.slice(0, 150) || 'nothing yet'], ['', this.m.raw.slice(150)],
-                ['Renderer', o ? o.link + ', panel ' + o.target + (o.errors.length ? ' | ' + o.errors[o.errors.length - 1] : '') : 'off'], ['BC button', this.bc.available() ? 'seen, ' + this.bc.clicks + ' presses' : 'not seen yet'],
+                ['Renderer', o ? o.link + ', panel ' + o.target + (o.errors.length ? ' | ' + o.errors[o.errors.length - 1] : '') : 'off'], ['BC button', this.bc.available() ? 'seen, ' + this.bc.clicks + ' presses' : 'not seen yet'], ['Wheel menu', this._wheelText()],
                 ['Boost, torque', (this.tele.get('torque') === null ? 'no torque from the car' : Math.round(this.tele.get('torque')) + ' Nm') + ' | ' + this.dme.state + (b.actual !== null ? ', ' + b.actual.toFixed(1) + ' / ' + (b.target === null ? '--' : b.target.toFixed(1)) + ' psi' : '')], ['Phone map', this.map.text()], ['HUD, route', this.hud.why + ' | ' + (this.nav ? this.nav.state : '')],
                 ['Song cover', (this.cover ? this.cover.text : '') + ' | ' + Media.raw(this.metaIn).slice(0, 110)], ['Gear', (this.gearRaw || 'the car sends none: estimated') + (this.gearSel ? ' | ' + this.gearSel : '')], ['Signals', this.sig ? Object.keys(this.sig.st).filter((k) => this.sig.st[k] !== 'ok').join(', ') || 'all subscribed' : ''],
             ],
