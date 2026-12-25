@@ -27,8 +27,8 @@ const PANEL = [0, 0, C.PANEL.w, C.PANEL.h];
 const EFFECTS = [
     { name: 'plateRoad', fs: () => S.plate('road'), rect: PANEL, z: 0, tex: ['u_plate', 'road'] },
     { name: 'plateM', fs: () => S.plate('m'), rect: PANEL, z: 0, tex: ['u_plate', 'm'] },
-    { name: 'bandL', fs: S.band, rect: [203, 78, 266, 532], z: 10 },
-    { name: 'bandR', fs: S.band, rect: [1451, 78, 266, 532], z: 10 },
+    { name: 'bandL', fs: S.band, rect: [26, 78, 310, 544], z: 10 },
+    { name: 'bandR', fs: S.band, rect: [1584, 78, 310, 544], z: 10 },
     { name: 'bandM', fs: S.band, rect: [1040, 86, 432, 516], z: 10 },
     { name: 'minis', fs: S.bars, rect: [0, 0, 8, 8], z: 11 },
     { name: 'bars', fs: S.bars, rect: [0, 0, 8, 8], z: 12 },
@@ -40,16 +40,17 @@ const EFFECTS = [
     { name: 'test', fs: S.test, rect: PANEL, z: 900 },
 ];
 const ARRAYS = { u_a: 'vec4', u_b: 'vec4' };
-const SLOTS = { num: 8, lbl: 21 };             // text layers of each face: what any page needs at once, and a few more
+const SLOTS = { num: 8, lbl: 22 };             // text layers of each face: what any page needs at once, and a few more
 const TEXT_W = 640;
 const PANEL_DEF = { app: C.RENDERER.app, target: C.PANEL.target, effects: EFFECTS, slots: SLOTS };
 /** The head-up display: its own connection, so that trouble there leaves the cluster alone. */
 const HUD_DEF = { app: C.RENDERER.app + '_hud', target: 'hud', slots: { sq: 7, num: 7, lbl: 11 }, effects: [
-    { name: 'tach', fs: S.tach, rect: [122, 106, 560, 146], z: 1 },
-    { name: 'bars', fs: S.bars, rect: [360, 196, 320, 160], z: 2 },
-    { name: 'arrow', fs: S.picture, rect: [372, 226, 110, 110], z: 2, draw: ['u_pic', 110, 110] },
-    { name: 'lanes', fs: S.picture, rect: [494, 284, 150, 48], z: 2, draw: ['u_pic', 150, 48] },
-    { name: 'dot', fs: S.dot, rect: [372, 200, 64, 64], z: 2 },
+    { name: 'black', fs: S.black, rect: [0, 0, 800, 480], z: 5 },
+    { name: 'tach', fs: S.tach, rect: [122, 106, 560, 146], z: 6 },
+    { name: 'bars', fs: S.bars, rect: [360, 196, 320, 160], z: 7 },
+    { name: 'arrow', fs: S.picture, rect: [372, 226, 110, 110], z: 7, draw: ['u_pic', 110, 110] },
+    { name: 'lanes', fs: S.picture, rect: [494, 284, 150, 48], z: 7, draw: ['u_pic', 150, 48] },
+    { name: 'dot', fs: S.dot, rect: [372, 200, 64, 64], z: 7 },
 ] };
 const same = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 1e-4);
 
@@ -136,7 +137,7 @@ class Out extends EventEmitter {
             }
             if (alive) cr.link(ref, 'u_alive', alive);
             this.sent[e.name] = { rect: r.slice(), u: {}, vis: false };
-            if (e.rect !== PANEL) this._uniform(e.name, 'u_rect', r);
+            this._uniform(e.name, 'u_rect', r);
         });
         let n = 0;
         Object.keys(this.def.slots).forEach((face) => {
@@ -179,7 +180,7 @@ class Out extends EventEmitter {
             }
             Object.keys(l.u || {}).forEach((u) => this._uniform(n, u, l.u[u]));
         });
-        if (view.acc) this.def.effects.forEach((e) => { if (!e.draw) this._uniform(e.name, 'u_acc', view.acc.u); });
+        if (view.acc) this.def.effects.forEach((e) => { if (!e.draw) this._uniform(e.name, 'u_acc', this.def === HUD_DEF && view.acc.uHud || view.acc.u); });
         this._texts(view.texts);
         this._map(view.map);
         this._visible();

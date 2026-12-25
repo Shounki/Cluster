@@ -24,6 +24,8 @@ function paint(a) {
     if (a === acc) return;
     acc = a; OR = a.rgb.map((v) => Math.round(v * 255)).concat([255]);
     Object.keys(BASE).forEach((k) => { C[k] = Accent.hex(a, BASE[k]); });
+    if (a.red) C.off = a.red;          // Blue / Red: the second line of each pair
+    C.on2 = a.red || C.on;
     C.ink = '#' + a.ink.slice(0, 3).map((v) => ('0' + Math.round(v * 255).toString(16)).slice(-2)).join('');
     pal = null;
 }
@@ -190,8 +192,12 @@ class Center {
     }
     fit(cv, s, z, w) { s = String(s); if (cv.textWidth(s, z, L()) <= w) return s; while (s.length > 1 && cv.textWidth(s + '\u2026', z, L()) > w) s = s.slice(0, -1); return s.trim() + '\u2026'; }
     w_gauges(cv, i, b) {
-        const p = i.power || {}, q = [['HP', p.hp, 800, int(p.hp)], ['TQ', p.tq, 800, int(p.tq)], ['PSI', i.boost.actual, PSI, f1(i.boost.actual)]];
-        q.forEach((v, k) => { const x = b.l(350) + 10 + k * 104; slant(cv, x, 96, 330, 52, 74, C.track); const f = num(v[1]) ? clamp(v[1] / v[2], 0, 1) : 0, y = 330 - 234 * f; if (f > 0) slant(cv, x, y, 330, 52, 74 * f, C.on); [0.25, 0.5, 0.75].forEach((z) => slant(cv, x + 74 * z, 328.5 - 234 * z, 331.5 - 234 * z, 52, 1, f >= z ? C.ink : C.peak)); slant(cv, x + 74 * f - 4, y - 3, y + 3, 60, 1, C.text); cv.text(v[3], x + 10, 366, 27, C.text, L({ font: 'bold', align: 'center' })); cv.text(v[0], x + 6, 392, 18, C.dim, L({ align: 'center' })); });
+        const p = i.power || {};
+        [['HP', p.hp, 800, int(p.hp)], ['TQ', p.tq, 800, int(p.tq)], ['PSI', i.boost.actual, PSI, f1(i.boost.actual)]].forEach((v, k) => {
+            const x = b.l(350) + 14 + k * 104, f = num(v[1]) ? clamp(v[1] / v[2], 0, 1) : 0;
+            slant(cv, x, 122, 350, 56, 72, C.track); if (f > 0) slant(cv, x, 350 - 228 * f, 350, 56, 72 * f, k > 1 ? C.on2 : C.on);
+            cv.text(v[3], x + 104, 108, 34, C.text, L({ font: 'bold', align: 'center' })); cv.text(v[0], x + 20, 382, 22, C.dim, L({ align: 'center' }));
+        });
     }
     w_tires(cv, i, b) {
         const p = i.t.tyreP || {}, x = b.cx(220), y = 120;
@@ -231,22 +237,17 @@ class Center {
     }
 
     /* ---- Sport gauges ---- */
+    /** The bars again, plain: what each makes right now, over its bar. */
     gaugesPage(cv, i) {
         const t = i.t, p = i.power || {}, b = i.boost, top = Math.max(p.peakHp || 0, p.peakTq || 0) > 790 ? 1200 : 800;
-        const list = [['Torque', 'lb-ft', p.tq, 0, top, int(p.tq), p.peakTq], ['Power', 'hp', p.hp, 0, top, int(p.hp), p.peakHp], ['Boost', 'psi', b.actual, 0, PSI, f1(b.actual), b.target], ['Oil', '\u00b0F', F(t.oil), 120, 300, int(F(t.oil))], ['Coolant', '\u00b0F', F(t.coolant), 120, 300, int(F(t.coolant))]];
-        list.forEach((g, k) => {
-            const x = 122 + k * 262, lean = 140, y0 = 82, y1 = 366, f = num(g[2]) ? clamp((g[2] - g[3]) / (g[4] - g[3]), 0, 1) : 0, bl = 92, bx = x + 82, yv = y1 - (y1 - y0) * f;
+        [['Power', 'hp', p.hp, 0, top, int(p.hp)], ['Torque', 'lb-ft', p.tq, 0, top, int(p.tq)], ['Boost', 'psi', b.actual, 0, PSI, f1(b.actual)], ['Oil', '\u00b0F', F(t.oil), 120, 300, int(F(t.oil))], ['Coolant', '\u00b0F', F(t.coolant), 120, 300, int(F(t.coolant))]].forEach((g, k) => {
+            const x = 122 + k * 262, y0 = 140, y1 = 440, bl = 96, bx = x + 66, on = k > 2 ? C.on2 : C.on, f = num(g[2]) ? clamp((g[2] - g[3]) / (g[4] - g[3]), 0, 1) : 0;
             slant(cv, x, Y0, Y1, 250, 150, k % 2 ? C.slab2 : C.slab);
-            slant(cv, bx, y0, y1, 82, bl, C.track);
-            if (f > 0) slant(cv, bx, yv, y1, 82, bl * f, C.on);
-            // quarters: a notch each, the number beside it
-            [0.25, 0.5, 0.75].forEach((q) => { const y = y1 - (y1 - y0) * q; slant(cv, bx + bl * q, y - 1.5, y + 1.5, 82, 1, f >= q ? C.ink : C.peak); cv.text(int(g[3] + (g[4] - g[3]) * q), bx + bl * q - 8, y + 6, 17, C.dim, L({ align: 'right' })); });
-            if (num(g[6])) { const m = clamp((g[6] - g[3]) / (g[4] - g[3]), 0, 1), y = y1 - (y1 - y0) * m; slant(cv, bx + bl * m - 6, y - 2, y + 2, 94, 1, C.peak); cv.text((k === 2 ? 'cmd ' + f1(g[6]) : 'peak ' + int(g[6])), bx + bl * m + 94, clamp(y + 7, 90, 360), 18, C.peak, L()); }
-            if (num(g[2])) slant(cv, bx + bl * f - 5, yv - 4, yv + 4, 92, 2, C.text);
-            cv.text(g[5], x + 122, 432, 56, C.text, L({ font: 'bold', align: 'center' }));
-            cv.text(g[0] + ' \u00b7 ' + g[1], x + 104, 468, 22, C.dim, L({ align: 'center' }));
+            slant(cv, bx, y0, y1, 96, bl, C.track);
+            if (f > 0) slant(cv, bx, y1 - (y1 - y0) * f, y1, 96, bl * f, on);
+            cv.text(g[5], bx + bl + 54, 120, 58, C.text, L({ font: 'bold', align: 'center' }));
+            cv.text(g[0] + ' \u00b7 ' + g[1], bx + 34, 482, 24, C.dim, L({ align: 'center' }));
         });
-        cv.text('IAT ' + degF(b.iat), 1578, 500, 24, C.text, L({ align: 'right', font: 'bold' }));
     }
 
     /* ---- My car ---- */
@@ -314,10 +315,10 @@ class Center {
         cv.text('Color', 128, 258, 18, C.dim, L());
         const now = Accent.get(this.get('color')).id;
         Accent.LIST.forEach((a, k) => {
-            const x = 128 + k * 182, sel = a.id === now, c = '#' + a.rgb.map((v) => ('0' + Math.round(v * 255).toString(16)).slice(-2)).join('');
-            cv.roundRect(x, 268, 174, 54, 10, sel ? C.text : C.card); if (sel) cv.roundRect(x + 3, 271, 168, 48, 8, C.card);
-            cv.roundRect(x + 11, 281, 28, 28, 6, c); cv.text(a.name, x + 47, 301, 17, C.text, L({ font: sel ? 'bold' : 'label' }));
-            this.press(cv, x, 268, 174, 54, 'color ' + a.id, () => set('color', a.id));
+            const x = 128 + k * 162, sel = a.id === now, c = '#' + a.rgb.map((v) => ('0' + Math.round(v * 255).toString(16)).slice(-2)).join('');
+            cv.roundRect(x, 268, 156, 54, 10, sel ? C.text : C.card); if (sel) cv.roundRect(x + 3, 271, 150, 48, 8, C.card);
+            cv.roundRect(x + 8, 283, 24, 24, 6, c); if (a.red) cv.fillRect(x + 20, 283, 12, 24, a.red); cv.text(a.name, x + 38, 301, 15, C.text, L({ font: sel ? 'bold' : 'label' }));
+            this.press(cv, x, 268, 156, 54, 'color ' + a.id, () => set('color', a.id));
         });
         if (!e || !st) return;
         this.button(cv, 1186, 176, 190, 58, st.demo ? 'Stop demo' : 'Play demo', st.demo, 'demo', () => (st.demo ? e.stopDemo() : this.say(e.startDemo())));

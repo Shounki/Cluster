@@ -2,7 +2,7 @@
   "id": "bbc_cluster",
   "title": "BBC Cluster",
   "description": "A Kyalami Orange theme for a manual G82 M4, after iDrive 8: the cluster (Road, Sport on M1, Track on M2), the head-up display and a centre screen with tiles, sport gauges and the car. Needs cluster-render.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "vendor": "custom",
   "loggingId": "OBBC",
   "autostart": true,
@@ -77,6 +77,7 @@
     "de.bmw.infotainment.hmi.hmimediastate.HmiMediaState": {
       "_instances": "HMI_CID",
       "playerMetadata": "rs",
+      "mainMenuMetadata": "rs",
       "trackProgress": "rs",
       "coverArt": "rs",
       "_optional": "now playing and its cover"
@@ -172,7 +173,7 @@
     },
     {
       "key": "color",
-      "label": "Color (the M4's interior colors)",
+      "label": "Color (the M4's interior colors, and Blue / Red)",
       "type": "choice",
       "default": "kyalami",
       "options": [
@@ -207,6 +208,10 @@
         [
           "tartufo",
           "Tartufo"
+        ],
+        [
+          "mblue",
+          "Blue / Red (iDrive 8 style)"
         ]
       ]
     },

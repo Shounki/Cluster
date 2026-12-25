@@ -16,7 +16,7 @@ class PhoneMap {
     _poll() {
         fs.stat(STATUS, (e, st) => {
             if (e || Date.now() - st.mtime.getTime() > STALE_MS) { this.st = null; return; }
-            fs.readFile(STATUS, 'utf8', (e2, txt) => { try { const j = JSON.parse(txt); this.st = { state: String(j.state || ''), hosted: j.hosted === 1 }; } catch (x) { this.st = null; } });
+            fs.readFile(STATUS, 'utf8', (e2, txt) => { try { const j = JSON.parse(txt); this.st = { state: String(j.state || ''), hosted: j.hosted === 1, hud: j.hud === 1 && String(j.hud_state || '') === 'showing' }; } catch (x) { this.st = null; } });
         });
     }
     /** Whether the map is in the theme's window now. */
@@ -26,6 +26,8 @@ class PhoneMap {
         if (s.hosted) { this.lastUp = this.now(); return true; }
         return this.lastUp !== null && this.now() - this.lastUp < GRACE_MS;
     }
+    /** Whether the phone's map is on the head-up display too. */
+    onHud() { return !!(this.st && this.st.hud); }
     text() {
         if (!this.st) return 'Maps on cluster is not running';
         if (this.st.state === 'off') return 'Turned off in the Maps on cluster app';

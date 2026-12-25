@@ -1,4 +1,4 @@
-# BBC Cluster 0.6.0
+# BBC Cluster 0.7.0
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen: Home tiles, Sport gauges, My car, Media, Navigation, Theme.

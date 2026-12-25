@@ -35,14 +35,14 @@ const ORDER = ['music', 'boost', 'tires', 'g', 'trip', 'map', 'setup'];
 const pagesFor = (look) => (look === 'track' ? ['roll'].concat(ORDER) : ORDER);
 
 /* ---- the scales ---- */
-const ROAD = { x: [365, 215, 385], w: [80, 82.4, 80], y: [604, 350, 84] };
+const ROAD = { x: [190, 40, 235], w: [92, 94.8, 92], y: [612, 350, 84] };
 const MB = { x: [1122 + DX, 1260.6 + DX, 1399.2 + DX], w: [128, 128, 128], y: [596, 344, 92] };
 /** Where a page's design (its middle at 576, 355) goes: the middle of the panel, or the left panel of Sport and Track. */
-const FIT = { road: { x: 960, y: 363, k: 1.2 }, m: { x: 476, y: 358, k: 1.13 } };
+const FIT = { road: { x: 960, y: 365, k: 1.28 }, m: { x: 458, y: 363, k: 1.25 } };
 /** y on the Road rails at f (0..1 of the scale), along their length as the printed scale is. */
 function roadY(f) {
-    const a = Math.sqrt(150 * 150 + 254 * 254), b = Math.sqrt(170 * 170 + 266 * 266), s = clamp(f, 0, 1) * (a + b);
-    return s <= a ? 604 - 254 * s / a : 350 - 266 * (s - a) / b;
+    const a = Math.sqrt(150 * 150 + 262 * 262), b = Math.sqrt(195 * 195 + 266 * 266), s = clamp(f, 0, 1) * (a + b);
+    return s <= a ? 612 - 262 * s / a : 350 - 266 * (s - a) / b;
 }
 const mY = (rpm) => 596 - 504 * clamp(rpm / E.max, 0, 1);
 
@@ -63,14 +63,14 @@ function build(i) {
         const ptr = (y, red, side) => ({ u_dim: dim, u_x: ROAD.x, u_w: ROAD.w, u_y: ROAD.y, u_rev: [r1(y), red, 0, side ? flash : 0], u_side: [side] });
         L.bandL = { u: ptr(mph === null ? 700 : roadY(mph / 200), -10, 0) };
         L.bandR = { u: ptr(rpm === null ? 700 : roadY(rpm / E.max), r1(roadY(E.redline / E.max)), 1) };
-        big('speed', int(mph), 450, 390, 124, W, 'center');
-        text('unit', 'mph', 450, 428, 28, G, { align: 'center' });
-        big('gear', gear, 1475, 390, 124, flash ? RED : W, 'center');
+        big('speed', int(mph), 400, 392, 132, W, 'center');
+        text('unit', 'mph', 400, 432, 30, G, { align: 'center' });
+        big('gear', gear, 1520, 392, 132, flash ? RED : W, 'center');
         // the dials: slanted the other way on the left
-        const y0 = 578, y1 = 449, dx = 74;
-        bar('minis', 500 - 7, y0 - (y0 - y1) * fuel, 14, (y0 - y1) * fuel, -dx / 129, 1, 1, (y1 - y0) / 4);
-        bar('minis', 1920 - 500 - 7, y0 - (y0 - y1) * oil, 14, (y0 - y1) * oil, dx / 129, 1, 1, (y1 - y0) / 4);
-        L.minis = { rect: [400, 440, 1120, 144] };
+        const y0 = 584, y1 = 455, dx = 74;
+        bar('minis', 446 - 7, y0 - (y0 - y1) * fuel, 14, (y0 - y1) * fuel, -dx / 129, 1, 1, (y1 - y0) / 4);
+        bar('minis', 1920 - 446 - 7, y0 - (y0 - y1) * oil, 14, (y0 - y1) * oil, dx / 129, 1, 1, (y1 - y0) / 4);
+        L.minis = { rect: [350, 446, 1220, 146] };
     } else {
         L.plateM = { u: { u_dim: dim, u_gear: i.gearWin, u_map: [mapOn ? 1 : 0] } };
         L.bandM = { u: { u_dim: dim, u_x: MB.x, u_w: MB.w, u_y: MB.y, u_rev: [rpm === null ? 700 : r1(mY(rpm)), r1(mY(E.redline)), 31.5, flash], u_side: [0] } };
@@ -78,33 +78,34 @@ function build(i) {
         const s = int(mph), sw = F.width(F.num, s, 82);
         big('speed', s, 1003 + DX, 526, 82, W, 'center');
         text('unit', 'mph', 1003 + DX + sw / 2 + 8, 526, 25, G);
-        [[1450, hot(t.coolant)], [1580, oil], [1710, fuel]].forEach((q) => bar('minis', q[0] + DX, 578 - 172 * q[1], 20, 172 * q[1], 94 / 172, 1, 1, -43));
-        L.minis = { rect: [1370, 398, 400, 188] };
-        text('title', PAGES[page] || '', 603 + DX, 129, 36, K, { align: 'center' });
+        [[1460, hot(t.coolant)], [1625, oil], [1790, fuel]].forEach((q) => bar('minis', q[0] + DX, 578 - 172 * q[1], 20, 172 * q[1], 94 / 172, 1, 1, -43));
+        L.minis = { rect: [1380, 398, 470, 188] };
+        text('title', PAGES[page] || '', 581 + DX, 129, 38, K, { align: 'center' });
         if (track) L.badge = { u: { u_dim: dim } };
         else {      // Sport: the G-meter beside the revs, where Track has its lettering
             const g = gNow(t);
-            L.pic2 = gPic(g, t, [1553, 126, 214, 214], dim);
-            text('g', (g === null ? DASH : g.toFixed(2)) + ' g', 1660, 378, 28, g === null ? G : W, { align: 'center' });
+            L.pic2 = gPic(g, t, [1568, 116, 244, 244], dim);
+            text('g', (g === null ? DASH : g.toFixed(2)) + ' g', 1690, 390, 28, g === null ? G : W, { align: 'center' });
         }
     }
     content(i, page, FIT[road ? 'road' : 'm'], { text, big, bar, L, dim, road, mapOn });
     // the page the BC button is on
-    const n = i.count, cx = road ? 834 : 340 + DX, dy = road ? 584 : 566;
+    const n = i.count, cx = road ? 834 : 300 + DX, dy = road ? 592 : 584;
     for (let k = 0; k < n && k < 8; k++) if (k === i.index) bar('foot', cx + k * 36, dy, 26, 8, 0.25, 0); else bar('foot', cx + k * 36, dy, 26, 8, 0.25, 3, 0.75);
-    if (road && !mapOn) text('title', PAGES[page] || '', 960, 136, 36, O, { align: 'center' });
+    if (road && !mapOn) text('title', PAGES[page] || '', 960, 136, 38, O, { align: 'center' });
     // the bottom row
-    const fx = 270;
-    text('clock', i.clock || '', fx, 669, 32, G);
-    text('range', num(t.rangeKm) ? Math.round(t.rangeKm / KMH) + ' mi' : '', fx + 180, 669, 32, G, { w: 120 });
-    const mode = i.demo ? 'DEMO' : i.look.toUpperCase(), mw = F.width(F.lbl, mode, 27) + 74;
-    bar('foot', 690, 638, mw, 42, 0.25, road && !i.demo ? 2 : 0);
-    text('mode', mode, 690 + mw / 2 + 5, 669, 27, road && !i.demo ? W : K, { align: 'center' });
-    if (!road && i.m) { bar('foot', 690 + mw + 14, 638, 72, 42, 0.25, 2); text('chip', 'M' + i.m, 690 + mw + 55, 669, 25, W, { align: 'center' }); }
-    text('temp', num(t.outside) ? degF(t.outside) : '', 1570, 669, 32, G);
+    const fx = 60;
+    text('clock', i.clock || '', fx, 687, 34, G);
+    text('mpg', num(t.consumption) && t.consumption > 0 ? (235.2146 / t.consumption).toFixed(1) + ' mpg' : '', 398, 687, 34, G);
+    text('range', num(t.rangeKm) ? Math.round(t.rangeKm / KMH) + ' mi' : '', fx + 178, 687, 34, G, { w: 120 });
+    const mode = i.demo ? 'DEMO' : i.look.toUpperCase(), mw = F.width(F.lbl, mode, 30) + 78;
+    bar('foot', 690, 651, mw, 46, 0.25, road && !i.demo ? 2 : 0);
+    text('mode', mode, 690 + mw / 2 + 5, 685, 30, road && !i.demo ? W : K, { align: 'center' });
+    if (!road && i.m) { bar('foot', 690 + mw + 14, 651, 78, 46, 0.25, 2); text('chip', 'M' + i.m, 690 + mw + 58, 685, 28, W, { align: 'center' }); }
+    text('temp', num(t.outside) ? degF(t.outside) : '', 1866, 687, 34, G, { align: 'right' });
     // two foot regions (dots, chips) in one layer
-    L.foot = { rect: [Math.min(cx, 690) - 4, dy - 4, 1100 - Math.min(cx, 690), 690 - dy] };
-    if (A.bars.length) L.bars = { rect: road ? [660, 150, 600, 430] : [205, 160, 550, 410] };
+    L.foot = { rect: [Math.min(cx, 690) - 4, dy - 4, 1100 - Math.min(cx, 690), 704 - dy] };
+    if (A.bars.length) L.bars = { rect: road ? [650, 140, 620, 460] : [160, 150, 600, 440] };
     ['bars', 'minis', 'foot'].forEach((k) => {
         if (!L[k]) return;
         const a = [], b = [];
@@ -112,9 +113,9 @@ function build(i) {
         L[k].u = { u_dim: dim, u_a: a, u_b: b };
     });
     const acc = i.acc || Accent.get('');
-    Object.keys(X).forEach((n) => { X[n].color = X[n].color === K ? acc.ink : Accent.tint(acc, X[n].color); });
-    return { layers: L, texts: X, acc, map: page === 'map' ? (road ? { x: 416, y: 100, w: 1088, h: 480, src_x: 0, src_y: 0, src_w: 1088, src_h: 480 }
-        : { x: 115, y: 107, w: 872, h: 480, src_x: 172, src_y: 0, src_w: 872, src_h: 480 }) : null };
+    Object.keys(X).forEach((n) => { X[n].color = X[n].color === K ? acc.ink : Accent.tint(Accent.at(acc, X[n].x), X[n].color); });
+    return { layers: L, texts: X, acc, map: page === 'map' ? (road ? { x: 312, y: 92, w: 1296, h: 512, src_x: 0, src_y: 25, src_w: 1088, src_h: 430 }
+        : { x: 18, y: 102, w: 975, h: 500, src_x: 139, src_y: 0, src_w: 936, src_h: 480 }) : null };
 }
 
 const gNow = (t) => (num(t.gLat) && num(t.gLong) ? Math.sqrt(t.gLat * t.gLat + t.gLong * t.gLong) : null);

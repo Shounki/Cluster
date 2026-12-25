@@ -18,7 +18,7 @@ const SUBS = [
     [I.CDS2, '1', ['statusLongitudinalAccelerationMassCenter', 'statusLateralAccelerationMassCenter']],
     [I.TPMS, '1', ['statusTyrePressure', 'statusTyreTemperature']], [I.DOORS, '1', ['CentralLockingSystemAndPanelStatus']], [I.COND, '1', ['VehicleCondition']],
     [I.FES, '1', ['statusActualValueTorque2']],
-    [I.MEDIA, 'HMI_CID', ['playerMetadata', 'trackProgress']],
+    [I.MEDIA, 'HMI_CID', ['playerMetadata', 'mainMenuMetadata', 'trackProgress']],
 ];
 const POLL = { speed: [I.V2, 'statusCarSpeed2'], rpm: [I.CDS, 'statusEngineSpeed2'], torque: [I.FES, 'statusActualValueTorque2'], tyreP: [I.TPMS, 'statusTyrePressure'], tyreT: [I.TPMS, 'statusTyreTemperature'] };
 const RETRY_MS = 15000, READ_MS = 2000, BACKOFF_MS = 2000;

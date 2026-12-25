@@ -37,7 +37,7 @@ class Hud {
             this.claim.hold(true);
             this.view = buildHud(i);
             this.out.batch(() => {
-                if (this.view.turn && this.view.key !== this.key) { this.key = this.view.key; this._draw(this.view.turn, Accent.get(this.view.acc.id).rgb.map((v) => Math.round(v * 255)).concat([255])); }
+                if (this.view.turn && this.view.key !== this.key) { this.key = this.view.key; this._draw(this.view.turn, Accent.at(Accent.get(this.view.acc.id), 480, true).rgb.map((v) => Math.round(v * 255)).concat([255])); }
                 this.out.setShown(true, false);
                 this.out.apply(this.view);
                 if (now - this.armAt >= ARM_MS) { this.armAt = now; this.out.watchdog(true); }

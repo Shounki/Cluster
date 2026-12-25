@@ -60,7 +60,7 @@ function gearbox(v) {
 function gearSelection(v) {
     let n = enumOf(member(v, 'statusGearSelectionDrive'));
     if (typeof n === 'string') n = /^_[1-9]$/.test(n) ? 4 + Number(n.charAt(1)) : { N: 1, R: 2, P: 3, NP: 4 }[n];
-    if (n === 1) return { stage: 'N', gear: 0 };
+    if (n === 1 || n === 4) return { stage: 'N', gear: 0 };
     if (n === 2) return { stage: 'R', gear: -1 };
     if (n === 3) return { stage: 'P', gear: 0 };
     if (num(n) && n >= 5 && n <= 13) return { stage: 'D', gear: n - 4 };

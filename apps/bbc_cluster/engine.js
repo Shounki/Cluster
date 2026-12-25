@@ -29,6 +29,7 @@ const { Out } = require('./out');
 const { Hud } = require('./hud');
 const { NavFeed } = require('./nav_feed');
 const { Cover } = require('./cover');
+const Media = require('./media');
 const Accent = require('./accent');
 const T = C.TIMING, num = (v) => typeof v === 'number' && isFinite(v);
 const COLD_C = 3, DME_LINGER = 20000, PICK_MS = 8000;
@@ -47,7 +48,7 @@ class Engine extends EventEmitter {
         this.pageAt = { road: 'map', sport: 'boost', track: 'roll' };
         this.decision = { show: false, reason: 'starting', close: false };
         this.media = null; this.demo = null; this.test = false; this.out = null; this.killed = false; this.gPeak = null; this.cc = null; this.ccNewAt = null; this.ccSeen = false; this.ccMsg = null; this.door = false; this.wasCold = false;
-        this.lookNow = 'road'; this.stillAt = null; this.glideAt = 0; this.armAt = 0; this.heldUntil = null; this.dmeAt = -1e12; this.ticks = 0; this.gaugesAt = -1e12; this.pickAt = -1e12;
+        this.gearIn = {}; this.gearSel = ''; this.metaIn = {}; this.lookNow = 'road'; this.stillAt = null; this.glideAt = 0; this.armAt = 0; this.heldUntil = null; this.dmeAt = -1e12; this.ticks = 0; this.gaugesAt = -1e12; this.pickAt = -1e12;
     }
     start() {
         this.startAt = this.now();
@@ -92,8 +93,10 @@ class Engine extends EventEmitter {
             case 'statusEngineSpeed2': { const r = D.rpm(v); t.set('rpm', r); if (num(r) && !this.demo) this.glide.feed(r, now); break; }
             case 'statusEngineTemperature': { const x = D.engineTemps(v); t.set('coolant', x.coolant); t.set('oil', x.oil); break; }
             case 'statusActualValueTorque2': { const x = Pw.decode(v); t.set('torque', x); this.power.feed(x, t.get('rpm'), now); break; }
-            case 'statusGearboxDrive': { const g = D.gearbox(v); this.boxGear = g.gear !== null && g.gear !== 0; t.set('stage', g.stage); if (g.gear !== null || !this.selGear) t.set('gear', g.gear); this.gearRaw = JSON.stringify(v); break; }
-            case 'DataPowerTrain2': { const g = D.gearSelection(v); this.selGear = !!(g && g.gear); if (!this.boxGear && g) t.set('gear', g.gear); break; }
+            // the gearbox's own word first; what it leaves out comes from the selection. A value taken back is over: reverse
+            // stayed up on the car after it was left (Dec 25 2026), as the next value is none of the known gears
+            case 'statusGearboxDrive': { const g = D.gearbox(v); this.gearIn.box = g; this.gearRaw = JSON.stringify(v); this._gear(); break; }
+            case 'DataPowerTrain2': { this.gearIn.sel = D.gearSelection(v); this.gearSel = D.rawOf(v, 'statusGearSelectionDrive'); this._gear(); break; }
             case 'controlDisplayMSystems': {
                 const was = this.m.m;
                 if (this.m.feed(v)) this.log.info('M setup: ' + (this.m.m ? 'M' + this.m.m : 'none') + ' | ' + this.m.raw);
@@ -139,10 +142,17 @@ class Engine extends EventEmitter {
                 this.ccMsg = key;
                 break;
             }
-            case 'playerMetadata': this._meta(v); break;
+            case 'playerMetadata': if (Media.front(v)) { this.metaIn.player = v; this._meta(); } break;
+            case 'mainMenuMetadata': if (Media.front(v)) { this.metaIn.main = v; this._meta(); } break;
             case 'trackProgress': this._progress(v); break;
             default: break;
         }
+    }
+    _gear() {
+        const b = this.gearIn.box || {}, s = this.gearIn.sel || {}, has = (x) => x !== null && x !== undefined;
+        // N from the one and a gear from the other: the gear, as the box says N for "none given" on a manual
+        this.tele.set('gear', has(b.gear) && b.gear !== 0 ? b.gear : has(s.gear) ? s.gear : has(b.gear) ? b.gear : null);
+        this.tele.set('stage', b.stage || s.stage || null);
     }
     _g(k, raw) {
         const g = num(raw) && raw >= 0 && raw < 65535 ? (raw * 0.002 - 65) / 9.80665 : null;
@@ -152,12 +162,8 @@ class Engine extends EventEmitter {
         if (num(a) && num(b)) { const n = Math.sqrt(a * a + b * b); this.gS = num(this.gS) ? this.gS + (n - this.gS) * 0.2 : n; if (!(this.gPeak > this.gS)) this.gPeak = this.gS; }
     }
     /** The head unit's own now playing, front screen (after bimmer-lab's hud.js, MIT). */
-    _meta(v) {
-        if (!v || (v.sink !== undefined && v.sink !== 0 && v.sink !== 'FRONT')) return;
-        const s = (x) => String(x && typeof x === 'object' ? x.text || x.value || '' : x || '').trim();
-        const kind = (x) => String(x && typeof x === 'object' ? x.name || '' : x).toUpperCase(), l = [[s(v.firstLineText), kind(v.firstLineType)], [s(v.secondLineText), kind(v.secondLineType)]].filter((x) => x[0]);
-        const ti = l.find((x) => x[1] === 'TITLE') || l.find((x) => x[1] !== 'ARTIST') || l[0], ar = l.find((x) => x[1] === 'ARTIST') || l.find((x) => x !== ti);
-        const title = ti ? ti[0] : '', artist = ar && ar !== ti ? ar[0] : '';
+    _meta() {
+        const { title, artist } = Media.playing(this.metaIn.player, this.metaIn.main);
         if (!this.media || this.media.title !== title) this.media = { title, artist, elapsed: 0, total: 0 };
         this.media.artist = artist;
         if (this.cover) this.cover.track(title ? title + '\n' + artist : '');
@@ -251,7 +257,7 @@ class Engine extends EventEmitter {
         const night = this.get('nightDim') !== false && this.tele.get('dayNight') === 'night';
         let i = {
             look: this.lookNow, page, index: pages.indexOf(page), count: pages.length, t: T_, rpm: this._rpm(now), roll: { a: this.rolls.get('a', now), b: this.rolls.get('b', now) },
-            boost: this.dme.get(), power: this.power.get(this.tele.get('rpm'), now), media: this.media, cover: !!(this.cover && this.cover.img), mapUp: this.map.up(), mapText: this.map.text(), levels: rows.levels, saved: rows.saved, m: this.m.m, clock: this._clock(now), gPeak: this.gPeak,
+            boost: this.dme.get(), power: this.power.get(this.tele.get('rpm'), now), media: this.media, cover: !!(this.cover && this.cover.img), mapUp: this.map.up(), hudMap: this.map.onHud(), mapText: this.map.text(), levels: rows.levels, saved: rows.saved, m: this.m.m, clock: this._clock(now), gPeak: this.gPeak,
         };
         if (this.demo) { const d = this.demo.values(now); i = Object.assign(i, { saved: false }, d, { t: Object.assign({}, T_, d.t), demo: true }); }
         i.nav = this.demo ? { show: null, metres: null, giveWay: false } : this.nav ? this.nav.get() : { show: null, metres: null, giveWay: false };
@@ -281,7 +287,7 @@ class Engine extends EventEmitter {
                 ['M buttons', this.m.seen ? (this.m.m ? 'M' + this.m.m + ' on' : 'off') : 'not seen yet: press M1 or M2 once'], ['M signal', this.m.raw.slice(0, 150) || 'nothing yet'], ['', this.m.raw.slice(150)],
                 ['Renderer', o ? o.link + ', panel ' + o.target + (o.errors.length ? ' | ' + o.errors[o.errors.length - 1] : '') : 'off'], ['BC button', this.bc.available() ? 'seen, ' + this.bc.clicks + ' presses' : 'not seen yet'],
                 ['Boost, torque', (this.tele.get('torque') === null ? 'no torque from the car' : Math.round(this.tele.get('torque')) + ' Nm') + ' | ' + this.dme.state + (b.actual !== null ? ', ' + b.actual.toFixed(1) + ' / ' + (b.target === null ? '--' : b.target.toFixed(1)) + ' psi' : '')], ['Phone map', this.map.text()], ['HUD, route', this.hud.why + ' | ' + (this.nav ? this.nav.state : '')],
-                ['Song cover', this.cover ? this.cover.text : ''], ['Gear', this.gearRaw || 'the car sends none: estimated'], ['Signals', this.sig ? Object.keys(this.sig.st).filter((k) => this.sig.st[k] !== 'ok').join(', ') || 'all subscribed' : ''],
+                ['Song cover', (this.cover ? this.cover.text : '') + ' | ' + Media.raw(this.metaIn).slice(0, 110)], ['Gear', (this.gearRaw || 'the car sends none: estimated') + (this.gearSel ? ' | ' + this.gearSel : '')], ['Signals', this.sig ? Object.keys(this.sig.st).filter((k) => this.sig.st[k] !== 'ok').join(', ') || 'all subscribed' : ''],
             ],
         };
     }

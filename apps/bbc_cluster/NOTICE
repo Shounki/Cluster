@@ -8,6 +8,7 @@ Built with and on:
 - Redline, cauliflowermossgrape/idrive7-apps, MIT: rl_nav.js and rl_arrows.js (the next turn and its arrows), and what
   nav_feed.js asks for. LICENSES/MIT-MGU-App-Kit.txt
 - cluster_render_client.js, robertnisipeanu/idrive-apps, MPL-2.0 (unchanged). LICENSES/MPL-2.0.txt
+- kit/runtime/renderd.js: one line added (pictures drawn after a quad).
 - Where the song's cover is: jmwhelan/Cluster-threeads (MIT) and chyiz/idrive7-cluster-plus; no code of either is used here.
 - jpeg_decoder.js: jpeg-js 0.4.4 by Eugene Ware (BSD-3-Clause) on notmasteryet's decoder (Apache-2.0), unchanged.
   LICENSES/BSD-3-jpeg-js.txt, LICENSES/Apache-2.0.txt

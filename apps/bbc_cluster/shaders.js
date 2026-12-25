@@ -17,13 +17,15 @@ void main() {
     vec3 col = texture2D(u_plate, v_uv).rgb * u_dim;
     vec2 g = max(u_gear.xy - p, p - u_gear.xy - u_gear.zw);
     float a = step(0.0, max(g.x, g.y));
-${kind === 'road' ? `    float inner = p.y < 350.0 ? mix(465.0, 297.0, (p.y - 84.0) / 266.0) : mix(297.0, 445.0, (p.y - 350.0) / 254.0);
-    float side = min(p.x, 1920.0 - p.x) - max(inner, 416.0);
-    float hole = smoothstep(4.0, 200.0, side) * smoothstep(101.0, 125.0, p.y) * smoothstep(579.0, 555.0, p.y);` : `    // the whole left panel is the map: in from its two leaning edges on the left and the black bar on the right, under the title
-    float e = min(0.8588 * (p.x - 115.0) - 0.5124 * (345.0 - p.y), 0.8777 * (p.x - 115.0) - 0.4797 * (p.y - 345.0));
+${kind === 'road' ? `    float inner = p.y < 350.0 ? mix(327.0, 134.8, (p.y - 84.0) / 266.0) : mix(134.8, 282.0, (p.y - 350.0) / 262.0);
+    float side = min(p.x, 1920.0 - p.x) - max(inner + 70.0, 318.0);
+    float hole = smoothstep(4.0, 150.0, side) * smoothstep(94.0, 146.0, p.y) * smoothstep(602.0, 552.0, p.y);
+    // the two dials and their words stay on black
+    hole *= 1.0 - smoothstep(640.0, 590.0, min(p.x, 1920.0 - p.x)) * smoothstep(395.0, 440.0, p.y);` : `    // the whole left panel is the map: in from its two leaning edges on the left and the black bar on the right, under the title
+    float e = min(0.8317 * (p.x - 20.0) - 0.5556 * (345.0 - p.y), 0.8654 * (p.x - 20.0) - 0.5012 * (p.y - 345.0));
     e = min(e, 0.8799 * (988.0 - p.x) - 0.4751 * (p.y - 92.0));
-    e = min(e, min(p.y - 107.0, (586.0 - p.y) * 0.6));
-    float bar = max(p.y - 148.0, max(0.8716 * (275.0 - p.x) + 0.4903 * (p.y - 84.0), 0.8716 * (p.x - 792.0) + 0.4903 * (p.y - 84.0)));
+    e = min(e, min(p.y - 103.0, (600.0 - p.y) * 0.6));
+    float bar = max(p.y - 148.0, max(0.8716 * (220.0 - p.x) + 0.4903 * (p.y - 84.0), 0.8716 * (p.x - 802.0) + 0.4903 * (p.y - 84.0)));
     float hole = 0.95 * smoothstep(3.0, 36.0, e) * smoothstep(1.0, 9.0, bar);`}
     gl_FragColor = vec4(tint(col), a * (1.0 - hole * u_map) * u_alive);
 }`;
@@ -64,7 +66,7 @@ void main() {
     float ptr = (1.0 - smoothstep(3.6, 4.8, abs(p.y - u_rev.x))) * smoothstep(-9.0, -7.0, d) * smoothstep(-9.0, -7.0, w - d);
     col = mix(col, vec3(1.0), ptr);
     // a light colour: a dark edge under the white pointer keeps it in sight
-    float edge = step(2.5, u_acc.w) * step(4.6, p.y - u_rev.x) * step(p.y - u_rev.x, 8.5) * inside;
+    float edge = step(2.5, u_acc.w) * step(u_acc.w, 3.5) * step(4.6, p.y - u_rev.x) * step(p.y - u_rev.x, 8.5) * inside;
     gl_FragColor = vec4(mix(tint(col), vec3(0.05), edge) * u_dim, max(a, ptr) * u_alive);
 }`;
 
@@ -223,9 +225,11 @@ void main() {
     col = mix(col, mix(off, bc, lit), step(0.001, in_));
     a = max(a, in_ * max(lit, rim));
     float gap = u_rev.x * 69.8 - s;
-    float edge = step(2.5, u_acc.w) * band * (1.0 - ptr) * step(3.0, gap) * step(gap, 6.5);
+    float edge = step(2.5, u_acc.w) * step(u_acc.w, 3.5) * band * (1.0 - ptr) * step(3.0, gap) * step(gap, 6.5);
     gl_FragColor = vec4(mix(tint(col), vec3(0.0), edge), a * u_alive);
 }`;
+/** Black over all of the head-up display: it hides the phone's map there (another app's layer) while other things show. */
+const black = () => HEAD + `void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, u_alive); }`;
 /** A picture the app drew (the turn's arrow, the lanes). */
 const picture = () => HEAD + `uniform sampler2D u_pic;
 void main() { vec4 c = texture2D(u_pic, v_uv); gl_FragColor = vec4(c.rgb, c.a * u_alive); }`;
@@ -237,4 +241,4 @@ void main() {
     float d = 1.0 - smoothstep(5.5, 6.6, length(p - u_dot));
     gl_FragColor = vec4(tint(mix(vec3(1.0), ${ORANGE}, d)), max(ring, d) * u_alive);
 }`;
-module.exports = { plate, band, bars, pic, cover, badge, test, tach, picture, dot, BARS };
+module.exports = { plate, band, bars, pic, cover, badge, test, tach, black, picture, dot, BARS };

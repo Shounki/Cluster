@@ -27,6 +27,8 @@ function buildHud(i) {
     const t = i.t, L = {}, X = {}, sport = i.look !== 'road', mph = num(t.speed) ? t.speed / KMH : null, rpm = num(i.rpm) ? i.rpm : null;
     const text = (n, s, x, y, fs, color, align, face) => { if (s) X[n] = { s: String(s), x, y, fs, color, face: face || 'lbl', align: align || 'left', w: 0 }; };
     const big = (n, s, x, y, fs, color, align) => text(n, s, x, y, fs, color, align, 'num');
+    const mapPage = i.page === 'map' && !!i.hudMap;      // the phone's map has the HUD: nothing of ours over it but the revs
+    if (!mapPage) L.black = { place: [-(i.opt.x || 0), -(i.opt.y || 0), 800, 480], u: {} };
     const bars = [], bar = (x, y, w, h, k, col, a, e) => { if (w > 0 && bars.length < S.BARS) bars.push([x, y, w, h, k, col, a === undefined ? 1 : a, e || 0]); };
     const red = rpm !== null && rpm >= E.redline, flash = rpm !== null && rpm >= E.flash;
     // six boxes fill from 4,080 to 6,480; the last three are the shift light
@@ -35,7 +37,7 @@ function buildHud(i) {
     text('gear', gearText(t, mph, rpm), 318, 232, 50, flash ? RED : W, 'center', 'sq');
     if (i.opt.speed) { bar(262, 243, 90, 3, 0, 1); text('speed', int(mph), 307, 290, 46, W, 'center', 'sq'); text('unit', 'mph', 356, 262, 17, G); }
 
-    const n = i.nav, turn = n.show && (i.page === 'map' || (!i.picked && n.metres !== null && n.metres < NEAR_M)) ? n.show : null;
+    const n = i.nav, turn = n.show && !mapPage && (i.page === 'map' || (!i.picked && n.metres !== null && n.metres < NEAR_M)) ? n.show : null;
     let key = '';
     if (turn) {
         const w = turnText(turn), k = sport ? 0.62 : 1;
@@ -48,8 +50,8 @@ function buildHud(i) {
         // the last quarter mile runs down on a bar, as BMW's does
         if (!sport && n.metres !== null && n.metres < 402) { const h = 100 * clamp(n.metres / 402, 0, 1); bar(X1 - 9, 232, 9, 100, 0, 3, 0.6); bar(X1 - 9, 332 - h, 9, h, 0, 1); }
         key = JSON.stringify([turn.kind, turn.dir, turn.geom, turn.exit, turn.exitAngle, turn.side, turn.flag, turn.lanes]);
-    } else page(i, sport, { text, big, bar, L });
-    if (sport) {
+    } else if (!mapPage) page(i, sport, { text, big, bar, L });
+    if (sport && !mapPage) {
         const b = i.boost, y = 306;
         text('b1', 'Boost', X0, y - 9, 21, W); big('b2', f1(b.actual) + ' / ' + f1(b.target) + ' psi', X1, y - 9, 24, W, 'right');
         bar(X0, y, 296, 13, 0.25, 3, 0.7, 74);
@@ -63,7 +65,7 @@ function buildHud(i) {
         L.bars = { rect: i.opt.speed ? [230, 196, 450, 160] : [360, 196, 320, 160], u: { u_dim: [1], u_a: a, u_b: b } };
     }
     const acc = i.acc || Accent.get('');
-    Object.keys(X).forEach((n) => { X[n].color = Accent.tint(acc, X[n].color); });
+    Object.keys(X).forEach((n) => { X[n].color = Accent.tint(Accent.at(acc, X[n].x, true), X[n].color); });
     if (key) key += acc.id;
     return { layers: L, texts: X, acc, map: null, off: [i.opt.x || 0, i.opt.y || 0], turn, key };
 }
