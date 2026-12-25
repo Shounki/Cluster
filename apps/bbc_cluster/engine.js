@@ -211,7 +211,7 @@ class Engine extends EventEmitter {
         if (!this.out || !this.decision.show || this.test || this.out.busy() || !this.view) return;
         const r = this._rpm(this.now()), L = this.view.layers, n = L.bandM ? 'bandM' : 'bandR';
         if (r === null) return;
-        const v = L[n].u.u_v.slice(); v[0] = Math.round((n === 'bandM' ? V.mY(r) : V.roadY(r / C.ENGINE.max)) * 4) / 4;
+        const v = L[n].u.u_rev.slice(); v[0] = Math.round((n === 'bandM' ? V.mY(r) : V.roadY(r / C.ENGINE.max)) * 4) / 4;
         this.out.batch(() => this.out.move(n, v));
     }
     _rpm(now) {

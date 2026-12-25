@@ -1,4 +1,4 @@
-# BBC Cluster 0.2.0
+# BBC Cluster 0.2.1
 
 A cluster theme for one 2021 M4 (G82, manual, iDrive 7): **Road**, **Sport** (M1) and **Track** (M2).
 Tested on a computer with a stand-in for the car. **It has not run in a car yet.** Do the first test parked.

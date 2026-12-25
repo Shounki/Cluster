@@ -5,6 +5,7 @@
  * which the watchdog lets go to 0 when the app hangs. Colours are straight (not premultiplied).
  */
 const HEAD = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v_uv;\nuniform vec4 u_rect;\nuniform float u_alive;\nuniform float u_dim;\n';
+// u_mvp, u_mv, u_m, u_v, u_p and u_normal are the renderer's own: never a uniform's name here
 const ORANGE = 'vec3(0.957, 0.416, 0.122)', RED = 'vec3(1.0, 0.169, 0.227)', WHITE = 'vec3(0.965, 0.945, 0.918)';
 
 /** A plate: the static picture, with BMW's gear block left open and the window for the phone's map. */
@@ -25,13 +26,13 @@ ${kind === 'road' ? `    float inner = p.y < 345.0 ? mix(492.0, 364.0, (p.y - 95
 
 /**
  * A rev or speed band between two rails that bend once: filled from the bottom up to the value, a white pointer across it.
- * u_x / u_w: the outer rail's x and the band's width at u_y (bottom, bend, top). u_v: pointer y, y where red starts,
+ * u_x / u_w: the outer rail's x and the band's width at u_y (bottom, bend, top). u_rev: pointer y, y where red starts,
  * tick spacing in px (0 none), the shift flash. u_side 1: mirrored about the panel's middle.
  */
 const band = () => HEAD + `uniform vec3 u_x;
 uniform vec3 u_w;
 uniform vec3 u_y;
-uniform vec4 u_v;
+uniform vec4 u_rev;
 uniform float u_side;
 void main() {
     vec2 p = u_rect.xy + v_uv * u_rect.zw;
@@ -43,20 +44,20 @@ void main() {
     float d = x - xo;
     float inY = step(u_y.z, p.y) * step(p.y, u_y.x);
     float inside = smoothstep(0.0, 1.2, d) * smoothstep(0.0, 1.2, w - d) * inY;
-    float lit = step(u_v.x, p.y);
-    float redZone = step(p.y, u_v.y);
+    float lit = step(u_rev.x, p.y);
+    float redZone = step(p.y, u_rev.y);
     float up = (u_y.x - p.y) / (u_y.x - u_y.z);
     vec3 col = mix(${ORANGE} * 0.72, ${ORANGE} + vec3(0.05, 0.12, 0.13), clamp(up * 1.25, 0.0, 1.0));
     col = mix(col, ${RED}, redZone);
-    float a = inside * max(lit, redZone * u_v.w);
-    if (u_v.z > 0.0) {
-        float k = (u_y.x - p.y) / u_v.z;
-        float n = abs(k - floor(k + 0.5)) * u_v.z;
+    float a = inside * max(lit, redZone * u_rev.w);
+    if (u_rev.z > 0.0) {
+        float k = (u_y.x - p.y) / u_rev.z;
+        float n = abs(k - floor(k + 0.5)) * u_rev.z;
         float major = step(abs(fract(floor(k + 0.5) * 0.5)), 0.1);
         float tick = (1.0 - smoothstep(1.0, 2.0, n)) * step(w - mix(16.0, 26.0, major), d) * step(d, w - 7.0) * lit * inside;
         col = mix(col, vec3(1.0), tick);
     }
-    float ptr = (1.0 - smoothstep(3.6, 4.8, abs(p.y - u_v.x))) * smoothstep(-9.0, -7.0, d) * smoothstep(-9.0, -7.0, w - d);
+    float ptr = (1.0 - smoothstep(3.6, 4.8, abs(p.y - u_rev.x))) * smoothstep(-9.0, -7.0, d) * smoothstep(-9.0, -7.0, w - d);
     col = mix(col, vec3(1.0), ptr);
     gl_FragColor = vec4(col * u_dim, max(a, ptr) * u_alive);
 }`;

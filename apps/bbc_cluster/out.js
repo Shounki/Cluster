@@ -85,7 +85,7 @@ class Out extends EventEmitter {
             const n = this.names[ref] || '';
             this._err(op + (n ? ' ' + n : ''), reason);
             if (/not supported on this car/.test(reason || '')) this.link = 'unsupported';
-            if (n && !/^t\d/.test(n) && n !== 'test' && ['layer', 'bind', 'asset', 'uniform', 'font'].indexOf(op) >= 0) { this.refusal = n + ': ' + (reason || op + ' refused'); this._judge(); }
+            if (n && !/^t\d/.test(n) && n !== 'test' && ['layer', 'bind', 'asset', 'uniform', 'font'].indexOf(op) >= 0) { if (!this.refusal) this.refusal = n + ': ' + (reason || op + ' refused'); this._judge(); }
         });
         this._build();
         cr.connect();
@@ -161,7 +161,7 @@ class Out extends EventEmitter {
         this._visible();
     }
     /** The rev pointer alone, between two whole views. */
-    move(layer, v) { if (this.cr && this.want[layer]) this._uniform(layer, 'u_v', v); }
+    move(layer, v) { if (this.cr && this.want[layer]) this._uniform(layer, 'u_rev', v); }
 
     _texts(T) {
         this.slots.forEach((q) => { if (q.id !== null && (!T[q.id] || T[q.id].face !== q.face)) { delete this.of[q.id]; q.id = null; } });

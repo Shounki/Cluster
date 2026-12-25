@@ -55,7 +55,7 @@ function build(i) {
 
     if (road) {
         L.plateRoad = { u: { u_dim: dim, u_gear: i.gearWin, u_map: [mapOn ? 1 : 0] } };
-        const ptr = (y, red, side) => ({ u_dim: dim, u_x: ROAD.x, u_w: ROAD.w, u_y: ROAD.y, u_v: [r1(y), red, 0, side ? flash : 0], u_side: [side] });
+        const ptr = (y, red, side) => ({ u_dim: dim, u_x: ROAD.x, u_w: ROAD.w, u_y: ROAD.y, u_rev: [r1(y), red, 0, side ? flash : 0], u_side: [side] });
         L.bandL = { u: ptr(mph === null ? 700 : roadY(mph / 200), -10, 0) };
         L.bandR = { u: ptr(rpm === null ? 700 : roadY(rpm / E.max), r1(roadY(E.redline / E.max)), 1) };
         big('speed', int(mph), 505, 375, 104, W, 'center');
@@ -68,7 +68,7 @@ function build(i) {
         L.minis = { rect: [470, 440, 980, 128] };
     } else {
         L.plateM = { u: { u_dim: dim, u_gear: i.gearWin, u_map: [mapOn ? 1 : 0] } };
-        L.bandM = { u: { u_dim: dim, u_x: MB.x, u_w: MB.w, u_y: MB.y, u_v: [rpm === null ? 700 : r1(mY(rpm)), r1(mY(E.redline)), 29.375, flash], u_side: [0] } };
+        L.bandM = { u: { u_dim: dim, u_x: MB.x, u_w: MB.w, u_y: MB.y, u_rev: [rpm === null ? 700 : r1(mY(rpm)), r1(mY(E.redline)), 29.375, flash], u_side: [0] } };
         big('gear', gear, 1072 + DX, 398, 176, flash ? RED : W, 'center');
         const s = int(mph), sw = F.width(F.num, s, 82);
         big('speed', s, 1010 + DX, 515, 82, W, 'center');

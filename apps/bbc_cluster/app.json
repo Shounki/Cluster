@@ -2,7 +2,7 @@
   "id": "bbc_cluster",
   "title": "BBC Cluster",
   "description": "A Kyalami Orange cluster theme for a manual G82 M4: Road, Sport (M1) and Track (M2) with a roll timer, BC button pages, actual and commanded boost, horsepower and torque, IAT and the phone's map. Needs cluster-render.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "vendor": "custom",
   "loggingId": "OBBC",
   "autostart": true,
