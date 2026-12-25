@@ -1,8 +1,8 @@
-# BBC Cluster 0.7.0
+# BBC Cluster 0.8.1
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
-**Track** (M2), and a centre screen: Home tiles, Sport gauges, My car, Media, Navigation, Theme.
-Tested on a computer with a stand-in for the car. **It has not run in a car yet.** Do the first test parked.
+**Track** (M2), and a centre screen: a row of Home widgets, Sport gauges, My car, Media, Navigation, Theme.
+Tested on a computer with a stand-in for the car. **This version has not run in a car yet.** Do the first test parked.
 
 The Mac test bench is in `bbc-full-theme.zip`, not in this repository.
 
@@ -54,10 +54,17 @@ Fiona Red they are yellow. The colors are matched by eye, not from BMW's leather
 - The next turn comes from Apple Maps or BMW's route. For a BMW route it cannot read, the theme's HUD steps aside for BMW's card.
 - Only one app can have the HUD. If another one (Redline, Cluster functions) shows there, this one stays off it.
 
+## The steering wheel menu
+
+- The list button opens it, the roller changes the page, a press on the roller goes from the cluster to the HUD and back.
+- It needs **Controller gate 1.3.0** or newer; without it the BC button does the pages and the wheel stays BMW's.
+- While the theme shows, that button and the roller do not open BMW's own list. *All settings* can turn the menu off.
+
 ## The centre screen
 
 - It is an app: BMW's own home screen and menus stay as they are.
-- The three dots on a Home tile change what it shows. It cannot start CarPlay, play or skip: no way to order that is known.
+- Home is a row of up to twelve widgets: pull it sideways, tap one to open it. Its three dots swap, move or remove it, the
+  plus at the end adds one. It cannot start CarPlay, play or skip: no way to order that is known.
 - The car is this project's own drawing in 36 views, not a BMW model.
 
 ## What it does not do
