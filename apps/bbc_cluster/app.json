@@ -1,0 +1,327 @@
+{
+  "id": "bbc_cluster",
+  "title": "BBC Cluster",
+  "description": "A Kyalami Orange cluster theme for a manual G82 M4: Road, Sport (M1) and Track (M2) with a roll timer, BC button pages, actual and commanded boost, horsepower and torque, IAT and the phone's map. Needs cluster-render.",
+  "version": "0.2.0",
+  "vendor": "custom",
+  "loggingId": "OBBC",
+  "autostart": true,
+  "iconGlyph": "BBC",
+  "signals": {
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "statusCarSpeed2": "rs"
+    },
+    "de.bmw.infotainment.vehicle.CDS": {
+      "statusEngineSpeed2": "rs",
+      "statusEngineTemperature": "rs"
+    },
+    "de.bmw.infrastructure.VehicleInformation": {
+      "statusGearboxDrive": "s",
+      "DataPowerTrain2": "s",
+      "_optional": "the gear: without it, it is estimated from revs and speed"
+    },
+    "de.bmw.infotainment.misc.MDrive": {
+      "controlDisplayMSystems": "rs",
+      "_optional": "M1 / M2 and the M setup: without it the look is picked on the page"
+    },
+    "de.bmw.infotainment.checkcontrol.CheckControlMaster": {
+      "basicList": "rs",
+      "_optional": "Check Control messages: BMW's cluster comes back for a new one"
+    },
+    "de.bmw.infotainment.KombiInterface_2": {
+      "newCCMessage": "rs",
+      "_optional": "new Check Control messages"
+    },
+    "de.bmw.infotainment.KombiIF": {
+      "statusRangeTankStatus": "rs",
+      "statusBordcomputerAverage": "rs",
+      "statusBordcomputerTravelData": "rs",
+      "statusShowTimeDate": "rs",
+      "statusKombiSelection": "rs",
+      "_optional": "fuel, range, trip, the clock and the BC page"
+    },
+    "de.bmw.infrastructure.EnvironmentalInformation": {
+      "ExteriorTemperature": "s",
+      "_optional": "the outside temperature"
+    },
+    "de.bmw.body.Light": {
+      "IndicatorSteeringColumn": "s",
+      "_optional": "the BC button on the stalk"
+    },
+    "de.bmw.infotainment.vehicle.Vehicle": {
+      "statusDayNightChangeOver": "rs",
+      "_optional": "dimming at night"
+    },
+    "de.bmw.infotainment.vehicle.CDS2": {
+      "statusLongitudinalAccelerationMassCenter": "rs",
+      "statusLateralAccelerationMassCenter": "rs",
+      "_optional": "the G-meter"
+    },
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "statusActualValueTorque2": "rs",
+      "_optional": "the engine unit's torque, and horsepower worked out from it"
+    },
+    "de.bmw.infotainment.vehicle.TPMS": {
+      "statusTyrePressure": "rs",
+      "statusTyreTemperature": "rs",
+      "_optional": "tire pressures and temperatures"
+    },
+    "de.bmw.body.DoorsWindowsRoofMirrors": {
+      "CentralLockingSystemAndPanelStatus": "s",
+      "_optional": "an open door: BMW's cluster comes back"
+    },
+    "de.bmw.infrastructure.VehicleCondition": {
+      "VehicleCondition": "s",
+      "_optional": "the car switched off ends an M setup"
+    },
+    "de.bmw.infotainment.hmi.hmimediastate.HmiMediaState": {
+      "_instances": "HMI_CID",
+      "playerMetadata": "rs",
+      "trackProgress": "rs",
+      "_optional": "now playing"
+    },
+    "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
+      "_instances": "SystemFunctionsInternalTasuInst1",
+      "_methods": [
+        "sendTasuRequest"
+      ],
+      "_broadcasts": [
+        "sendTasuResponse"
+      ],
+      "_optional": "reading boost and IAT from the engine unit (read requests only, kit/readonly-diag.js)"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "BBC Cluster",
+      "buttons": [
+        [
+          "BTN_SETTINGS",
+          "All settings"
+        ]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "enabled",
+      "label": "Theme on the cluster",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "look",
+      "label": "Look follows",
+      "type": "choice",
+      "default": "m",
+      "options": [
+        [
+          "m",
+          "M1 / M2 buttons"
+        ],
+        [
+          "mmode",
+          "M Mode button"
+        ],
+        [
+          "road",
+          "Always Road"
+        ],
+        [
+          "sport",
+          "Always Sport"
+        ],
+        [
+          "track",
+          "Always Track"
+        ]
+      ]
+    },
+    {
+      "key": "showRoad",
+      "label": "Road look (off: BMW's cluster)",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "showSport",
+      "label": "Sport look (off: BMW's cluster)",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "showTrack",
+      "label": "Track look (off: BMW's cluster)",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "engineReads",
+      "label": "Read boost and IAT from the engine",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "nightDim",
+      "label": "Dim at night",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "gFlip",
+      "label": "Swap left and right on the G-meter",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "gearWindow",
+      "label": "Leave open for BMW's gear block",
+      "type": "choice",
+      "default": "wide",
+      "options": [
+        [
+          "wide",
+          "Wide (M3 / M4)"
+        ],
+        [
+          "letter",
+          "Gear letter only"
+        ],
+        [
+          "strip",
+          "Whole bottom row"
+        ]
+      ]
+    },
+    {
+      "key": "m1chassis",
+      "label": "My M1 chassis (if the car does not send it)",
+      "type": "choice",
+      "default": "KOMFORT",
+      "options": [
+        [
+          "KOMFORT",
+          "Comfort"
+        ],
+        [
+          "SPORT",
+          "Sport"
+        ],
+        [
+          "SPORT_PLUS",
+          "Sport Plus"
+        ],
+        [
+          "none",
+          "Show --"
+        ]
+      ]
+    },
+    {
+      "key": "m1steering",
+      "label": "My M1 steering (if the car does not send it)",
+      "type": "choice",
+      "default": "KOMFORT",
+      "options": [
+        [
+          "KOMFORT",
+          "Comfort"
+        ],
+        [
+          "SPORT",
+          "Sport"
+        ],
+        [
+          "none",
+          "Show --"
+        ]
+      ]
+    },
+    {
+      "key": "m1brakes",
+      "label": "My M1 brakes (if the car does not send it)",
+      "type": "choice",
+      "default": "KOMFORT",
+      "options": [
+        [
+          "KOMFORT",
+          "Comfort"
+        ],
+        [
+          "SPORT",
+          "Sport"
+        ],
+        [
+          "none",
+          "Show --"
+        ]
+      ]
+    },
+    {
+      "key": "m2chassis",
+      "label": "My M2 chassis (if the car does not send it)",
+      "type": "choice",
+      "default": "SPORT_PLUS",
+      "options": [
+        [
+          "KOMFORT",
+          "Comfort"
+        ],
+        [
+          "SPORT",
+          "Sport"
+        ],
+        [
+          "SPORT_PLUS",
+          "Sport Plus"
+        ],
+        [
+          "none",
+          "Show --"
+        ]
+      ]
+    },
+    {
+      "key": "m2steering",
+      "label": "My M2 steering (if the car does not send it)",
+      "type": "choice",
+      "default": "SPORT",
+      "options": [
+        [
+          "KOMFORT",
+          "Comfort"
+        ],
+        [
+          "SPORT",
+          "Sport"
+        ],
+        [
+          "none",
+          "Show --"
+        ]
+      ]
+    },
+    {
+      "key": "m2brakes",
+      "label": "My M2 brakes (if the car does not send it)",
+      "type": "choice",
+      "default": "SPORT",
+      "options": [
+        [
+          "KOMFORT",
+          "Comfort"
+        ],
+        [
+          "SPORT",
+          "Sport"
+        ],
+        [
+          "none",
+          "Show --"
+        ]
+      ]
+    }
+  ]
+}

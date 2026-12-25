@@ -1,0 +1,11 @@
+BBC Cluster is a personal, non-commercial theme. It is not made or supported by BMW.
+
+Built with and on:
+- MGU App Kit (kit/), cauliflowermossgrape/idrive7-apps, MIT. The engine unit's identifiers in dme.js are its car_vitals'.
+- M Track, markwwd/BMW-Apps, MIT: mt_guard, mt_telemetry, mt_smooth, mt_clock, mt_slots, mt_decode, mt_bc, mt_emufeed,
+  the safety timings, and the model for out.js, engine.js and signals.js. LICENSES/MIT-M-Track-markwwd.txt
+- bimmer-lab/apps, MIT: how the phone's map and now playing are read, and the measured hood line. LICENSES/MIT-bimmer-lab.txt
+- cluster_render_client.js, robertnisipeanu/idrive-apps, MPL-2.0 (unchanged). LICENSES/MPL-2.0.txt
+- What an M4 sends for M1 and M2 was found by IterioDev (IterioDev/car-apps); no code of it is used here.
+- BC button detection: Hyperionism's Cockpit+, by way of M Track.
+- Typefaces rendered into the artwork and atlases: Inter (SIL Open Font License 1.1), Archivo Black (SIL OFL 1.1).
