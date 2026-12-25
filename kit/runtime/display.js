@@ -192,7 +192,12 @@ class Display {
         G.onLayerDrop((id) => { if (this.gpu) this.gpu.dropLayer(id); });
         gpu.connect();
         if (this.grabbing) gpu.grab(true);
+        if (this.wheeling) gpu.wheel(true);
     }
+    /** The steering wheel's menu button and roller held from the HMI while on, shown or not. */
+    wheel(on) { this.wheeling = !!on; if (this.gpu) this.gpu.wheel(this.wheeling); }
+    /** true / false: the renderer can hold the wheel; null while not known. */
+    wheelAvailable() { const g = this.gpu; return g && g.native && g.info ? !!g.info.wheel : null; }
 
     /** the iDrive controller to this app alone while on (GPU renderer + mgu-inputgate.so needed) */
     grab(on) {
@@ -347,7 +352,7 @@ class Display {
         // one row of places for the knob: the header's tabs, the page's buttons and rows, the bar
         const ring = this._ring();
         let i = ring.findIndex((p) => p.k === this.focusKey);
-        if (d && i >= 0 && ring[i].scroll && this._scrollBy(d * 70)) return;
+        if (d && i >= 0 && ring[i].scroll && this._scrollBy(this.scrollX ? d : d * 70, 'step')) return;
         if (d && ring.length) {
             // the first turn lands on the page shown (or the first place there is)
             const sel = this._tabList().sel;
@@ -363,9 +368,9 @@ class Display {
         }
     }
     /** A scrolling page (ctx.onScroll) moved by dy logical px; false when it was at its end already. */
-    _scrollBy(dy) {
+    _scrollBy(dy, how) {
         let moved = false;
-        try { moved = !!this.onScroll(dy); } catch (e) { this.log.error('scroll', e); }
+        try { moved = !!this.onScroll(dy, how); } catch (e) { this.log.error('scroll', e); }
         if (moved) this.tickHandlers.forEach((fn) => fn());
         return moved;
     }
@@ -433,16 +438,17 @@ class Display {
                 return;
             }
             // a finger moved on a sheet: its list follows (no tap then)
-            if (phase === 1) { this.ownDown = key; this.downAt = { x, y }; this.lastY = y; this.dragging = false; } else if (phase === 2) {
+            if (phase === 1) { this.ownDown = key; this.downAt = { x, y }; this.lastY = y; this.lastX = x; this.dragging = false; } else if (phase === 2) {
                 if (!this.sheet && this.pageScroll && this.onScroll && !bar && !tab && this.downAt) {
-                    if (!this.dragging && Math.abs(y - this.downAt.y) > 14) this.dragging = true;
-                    if (this.dragging) this._scrollBy(this.lastY - y);
+                    // scrollX: this app's home screen, a row that a finger pulls sideways
+                    if (!this.dragging && Math.abs(this.scrollX ? x - this.downAt.x : y - this.downAt.y) > 14) this.dragging = true;
+                    if (this.dragging) this._scrollBy(this.scrollX ? this.lastX - x : this.lastY - y);
                 }
                 if (this.sheet && this.sheet.scroll && !bar && this.downAt) {
                     if (!this.dragging && Math.abs(y - this.downAt.y) > 14) this.dragging = true;
                     if (this.dragging) { this.sheet.scroll(this.lastY - y); this._paintSheet(); }
                 }
-                this.lastY = y;
+                this.lastY = y; this.lastX = x;
             } else if (phase === 3) {
                 const was = this.ownDown;
                 this.ownDown = null;

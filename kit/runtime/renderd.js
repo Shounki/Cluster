@@ -36,7 +36,7 @@ const E = { READY: 101, TICK: 102, ERROR: 103, STATS: 104, CCU: 105 };
 // touch (mgu-render, IterioDev's mgu-renderd): message 9 is CLAIM there; 105 and 106 come back as TOUCH and CLOSED
 const CLAIM = 9, TOUCH = 105, CLOSED = 106;
 // mgu-render/1 (mgu-store native/mgu-render/PROTOCOL.md)
-const X = { MODE: 0x4d520001, GRAB: 0x4d520002, READY: 0x4d520101, STATE: 0x4d520102, CCU: 0x4d520103 };
+const X = { MODE: 0x4d520001, GRAB: 0x4d520002, WHEEL: 0x4d520006, READY: 0x4d520101, STATE: 0x4d520102, CCU: 0x4d520103 };
 const X_MODE_LAYER = 1;
 // mgu-render/1 pixmaps (X_PIXMAP): pixels premultiplied RGBA / RGBA shown opaque; filter 1 = linear (bimmer-lab: was 0, nearest)
 const X_PIXMAP = 0x4d520003, X_PIXELS = 0x4d520004, PIX_PREMUL = 1, PIX_OPAQUE = 2;
@@ -182,6 +182,19 @@ class RenderClient extends EventEmitter {
         if (on) this.grabTimer = setInterval(() => { if (this.connected) this._sendGrab(1); }, 500);
         if (this.connected) this._sendGrab(on ? 1 : 0);
     }
+    /**
+     * Hold the steering wheel's menu button and right roller from the HMI (its own list stays shut). Needs an HMI gate
+     * with the wheel part (info.wheel). Repeated every 0.5 s; the renderer lets go 1.5 s after the last, and at once
+     * with wheel(false) or when this connection ends. From MGU App Kit's kit/runtime/renderd.js (gate 1.3.0).
+     */
+    wheel(on) {
+        on = !!on;
+        if (on === !!this.wheeling) return;
+        this.wheeling = on;
+        if (this.wheelTimer) { clearInterval(this.wheelTimer); this.wheelTimer = null; }
+        if (on) this.wheelTimer = setInterval(() => { if (this.native) this._write(this._u32msg(X.WHEEL, [1])); }, 500);
+        if (this.native) this._write(this._u32msg(X.WHEEL, [on ? 1 : 0]));
+    }
     _sendGrab(on) {
         if (this.native) this._write(this._u32msg(X.GRAB, [on]));
         // mgu-render/1 asked for: wait for READY, which tells the dialect (upstream GRAB is IMAGE there)
@@ -211,6 +224,7 @@ class RenderClient extends EventEmitter {
     }
     close() {
         this.grab(false);
+        this.wheel(false);
         this.closed = true;
         if (this.retry) clearTimeout(this.retry);
         if (this.sock) this.sock.destroy();
@@ -233,7 +247,7 @@ class RenderClient extends EventEmitter {
             if (type === X.READY && p.length >= 12) {
                 const caps = p.readUInt32LE(8);
                 this.native = true;
-                this.info = { touch: !!(caps & 1), controller: !!(caps & 2), frontGate: !!(caps & 4), pixmap: !!(caps & 8),
+                this.info = { touch: !!(caps & 1), controller: !!(caps & 2), frontGate: !!(caps & 4), wheel: !!(caps & 64), pixmap: !!(caps & 8),
                     pixmapSide: p.length >= 48 ? p.readUInt32LE(44) : 0 };
             } else if (type === E.READY) {
                 this.ready = true; this.errLogged = false;
@@ -249,6 +263,7 @@ class RenderClient extends EventEmitter {
                 if (this.placement) this._sendPlace();
                 if (this.visible) this._write(this._u32msg(M.SHOW, [1]));
                 if (this.native && this.grabbing) this._sendGrab(1);
+                if (this.native && this.wheeling) this._write(this._u32msg(X.WHEEL, [1]));
             } else if (this.native && type === X.STATE && p.length >= 12) {
                 const on = !!p.readUInt32LE(4), front = !!p.readUInt32LE(8);
                 if (on !== this.onScreen) this.log.info('renderd: ' + (on ? 'on screen' : 'not on screen') + (front ? '' : ' (not in front)'));
