@@ -1,9 +1,10 @@
-# BBC Cluster 0.2.1
+# BBC Cluster 0.6.0
 
-A cluster theme for one 2021 M4 (G82, manual, iDrive 7): **Road**, **Sport** (M1) and **Track** (M2).
+A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
+**Track** (M2), and a centre screen: Home tiles, Sport gauges, My car, Media, Navigation, Theme.
 Tested on a computer with a stand-in for the car. **It has not run in a car yet.** Do the first test parked.
 
-The Mac test bench is in `bbc-cluster.zip`, not in this repository.
+The Mac test bench is in `bbc-full-theme.zip`, not in this repository.
 
 ## 2. Give the Store a place to read it from
 
@@ -22,11 +23,12 @@ Either way the head unit builds the app itself. Do not install a package built o
    cluster-render, Maps on cluster and the deploy tool.
 3. In the Store: **Store > BBC Cluster > Install** (from the source above). The build takes some minutes.
 4. Restart the head unit if the Store asks for it.
-5. Open **BBC Cluster** on the centre screen. Doors closed, engine on.
+5. Open **BBC Cluster** on the centre screen, then its last icon, **Theme**. Doors closed, engine on.
 
 ## 4. Check while parked, before driving
 
 - **Off** on the page brings BMW's cluster back. Try this first, twice.
+- **HUD is ON** switches the head-up display alone. Test the cluster first with it off, then switch it on.
 - Open a door: BMW's cluster comes back. Unbuckle: BMW's belt light shows over the theme.
 - **Play demo**: 12 s each of Road, Sport and Track.
 - **Test grid**: photograph it from the driver's seat. It shows what your hood hides.
@@ -34,6 +36,29 @@ Either way the head unit builds the app itself. Do not install a package built o
 - Compare speed, revs, fuel and oil temperature with BMW's cluster (Off) at idle, then on a slow drive with a passenger.
 
 If the theme misbehaves: **Off** on the page, or uninstall it in the Store.
+
+## The color
+
+**Theme > Color** has the eight interior colors of the 2021 M4: Kyalami Orange, Silverstone, Yas Marina Blue, Black, Ivory White,
+Fjord Blue, Fiona Red and Tartufo. It changes the cluster, the HUD, the centre screen and the seats of the drawn car at once.
+Black is a graphite grey, since black would not show on a black screen. The redline and the shift light stay red; with
+Fiona Red they are yellow. The colors are matched by eye, not from BMW's leather codes.
+
+## The head-up display
+
+- BMW's own speed and speed limit stay at the bottom left; an app cannot move them. The theme draws around them. Set BMW's
+  HUD to its plainest view, so that BMW's own M rev band is not under this one.
+- The BC button (end of the turn signal stalk) turns the page on the cluster and the HUD together. A turn under half a mile
+  away covers the HUD's page; pressing BC shows the page for 8 seconds, then the turn comes back.
+- *All settings* has its position (left / right, up / down) and the theme's own speed (off, as BMW shows it).
+- The next turn comes from Apple Maps or BMW's route. For a BMW route it cannot read, the theme's HUD steps aside for BMW's card.
+- Only one app can have the HUD. If another one (Redline, Cluster functions) shows there, this one stays off it.
+
+## The centre screen
+
+- It is an app: BMW's own home screen and menus stay as they are.
+- The three dots on a Home tile change what it shows. It cannot start CarPlay, play or skip: no way to order that is known.
+- The car is this project's own drawing in 36 views, not a BMW model.
 
 ## What it does not do
 

@@ -33,7 +33,7 @@ class MSetup {
         const i = dm ? Number(dm[1]) : dn >= 1 && dn <= 6 ? Math.ceil(dn / 2) : 0;
         if (i) this.mode = ['road', 'sport', 'track'][i - 1];
         // the parts of the setup, by what their names say: only what the car sends, never what is assumed
-        const part = { engine: /engine|motor/i, chassis: /chassis|damp|suspension|fahrwerk/i, steering: /steer|lenk/i, brakes: /brak|brems/i };
+        const part = { engine: /engine|motor/i, chassis: /chassis|damp|suspension|fahrwerk/i, steering: /steer|lenk|epas/i, brakes: /brak|brems/i };
         Object.keys(flat).forEach((k) => {
             Object.keys(part).forEach((p) => { if (part[p].test(k) && LEVEL[flat[k]]) this.levels[p] = LEVEL[flat[k]]; });
         });
@@ -52,8 +52,19 @@ class MSetup {
         });
         return { levels, saved };
     }
-    /** The car was switched off: an M setup ends with it. */
-    reset() { this.m = 0; }
+    /**
+     * VehicleCondition: true when the car has just been switched off, which ends an M setup. Standing with the engine off
+     * the car repeats 3 or 5 (STANDFUNKTIONEN, WOHNEN) all the time, and M1 / M2 work there: only the change counts.
+     */
+    condition(v) {
+        const n = Number(v), k = n >= 1 && n <= 15 ? n : { PARKEN: 1, STANDFUNKTIONEN: 3, WOHNEN: 5 }[/^[A-Z]+/.exec(String(v)) || ''] || (/FAHR/.test(String(v)) ? 10 : 0);
+        if (!k || k === 15) return false;
+        const lv = k <= 2 ? 0 : k <= 5 ? 1 : 2, was = this.power;
+        this.power = lv;
+        if (was === undefined || lv >= was) return false;
+        this.m = 0;
+        return true;
+    }
     /** 'road' | 'sport' | 'track' by the setting: 'm' (M1 / M2), 'mmode' (the M Mode button), or a fixed look. */
     look(how) {
         if (how === 'road' || how === 'sport' || how === 'track') return how;

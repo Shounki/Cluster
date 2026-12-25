@@ -4,7 +4,7 @@
  * Small on purpose: at most one texture read, short loops with fixed bounds, few uniforms. Everything fades with u_alive,
  * which the watchdog lets go to 0 when the app hangs. Colours are straight (not premultiplied).
  */
-const HEAD = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v_uv;\nuniform vec4 u_rect;\nuniform float u_alive;\nuniform float u_dim;\n';
+const HEAD = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v_uv;\nuniform vec4 u_rect;\nuniform float u_alive;\nuniform float u_dim;\n' + require('./accent').GLSL;
 // u_mvp, u_mv, u_m, u_v, u_p and u_normal are the renderer's own: never a uniform's name here
 const ORANGE = 'vec3(0.957, 0.416, 0.122)', RED = 'vec3(1.0, 0.169, 0.227)', WHITE = 'vec3(0.965, 0.945, 0.918)';
 
@@ -17,11 +17,15 @@ void main() {
     vec3 col = texture2D(u_plate, v_uv).rgb * u_dim;
     vec2 g = max(u_gear.xy - p, p - u_gear.xy - u_gear.zw);
     float a = step(0.0, max(g.x, g.y));
-${kind === 'road' ? `    float inner = p.y < 345.0 ? mix(492.0, 364.0, (p.y - 95.0) / 250.0) : mix(364.0, 502.0, (p.y - 345.0) / 240.0);
-    float side = min(p.x, 1920.0 - p.x) - inner;
-    float hole = smoothstep(4.0, 250.0, side) * step(99.0, p.y) * step(p.y, 581.0);` : `    vec2 h = max(vec2(276.0, 170.0) - p, p - vec2(680.0, 528.0));
-    float hole = 1.0 - smoothstep(-16.0, 0.0, max(h.x, h.y));`}
-    gl_FragColor = vec4(col, a * (1.0 - hole * u_map) * u_alive);
+${kind === 'road' ? `    float inner = p.y < 350.0 ? mix(465.0, 297.0, (p.y - 84.0) / 266.0) : mix(297.0, 445.0, (p.y - 350.0) / 254.0);
+    float side = min(p.x, 1920.0 - p.x) - max(inner, 416.0);
+    float hole = smoothstep(4.0, 200.0, side) * smoothstep(101.0, 125.0, p.y) * smoothstep(579.0, 555.0, p.y);` : `    // the whole left panel is the map: in from its two leaning edges on the left and the black bar on the right, under the title
+    float e = min(0.8588 * (p.x - 115.0) - 0.5124 * (345.0 - p.y), 0.8777 * (p.x - 115.0) - 0.4797 * (p.y - 345.0));
+    e = min(e, 0.8799 * (988.0 - p.x) - 0.4751 * (p.y - 92.0));
+    e = min(e, min(p.y - 107.0, (586.0 - p.y) * 0.6));
+    float bar = max(p.y - 148.0, max(0.8716 * (275.0 - p.x) + 0.4903 * (p.y - 84.0), 0.8716 * (p.x - 792.0) + 0.4903 * (p.y - 84.0)));
+    float hole = 0.95 * smoothstep(3.0, 36.0, e) * smoothstep(1.0, 9.0, bar);`}
+    gl_FragColor = vec4(tint(col), a * (1.0 - hole * u_map) * u_alive);
 }`;
 
 /**
@@ -59,10 +63,15 @@ void main() {
     }
     float ptr = (1.0 - smoothstep(3.6, 4.8, abs(p.y - u_rev.x))) * smoothstep(-9.0, -7.0, d) * smoothstep(-9.0, -7.0, w - d);
     col = mix(col, vec3(1.0), ptr);
-    gl_FragColor = vec4(col * u_dim, max(a, ptr) * u_alive);
+    // a light colour: a dark edge under the white pointer keeps it in sight
+    float edge = step(2.5, u_acc.w) * step(4.6, p.y - u_rev.x) * step(p.y - u_rev.x, 8.5) * inside;
+    gl_FragColor = vec4(mix(tint(col), vec3(0.05), edge) * u_dim, max(a, ptr) * u_alive);
 }`;
 
-/** Up to N slanted bars: u_a (x, y, w, h), u_b (lean, colour, alpha, corner). x is the bottom left corner. */
+/**
+ * Up to N slanted bars: u_a (x, y, w, h), u_b (lean, colour, alpha, notches). x is the bottom left corner. Notches: one
+ * every so many px along the bar, up from the bottom when negative; light on an empty bar, dark on a lit one.
+ */
 const BARS = 10;
 const bars = () => HEAD + `uniform vec4 u_a[${BARS}];
 uniform vec4 u_b[${BARS}];
@@ -75,17 +84,21 @@ void main() {
         float dx = min(x, a.z - x), dy = min(p.y - a.y, a.y + a.w - p.y);
         float c = clamp(dx + 0.5, 0.0, 1.0) * clamp(dy + 0.5, 0.0, 1.0) * b.z;
         vec3 k = b.y < 0.5 ? ${ORANGE} : b.y < 1.5 ? ${WHITE} : b.y < 2.5 ? vec3(0.153, 0.145, 0.141) : b.y < 3.5 ? vec3(0.42, 0.34, 0.29) : ${RED};
+        float at = b.w > 0.0 ? x : a.y + a.w - p.y, ev = max(abs(b.w), 1.0), n = floor(at / ev + 0.5);
+        float cut = step(0.5, abs(b.w)) * step(0.5, n) * clamp(2.0 - abs(at - n * ev), 0.0, 1.0);
+        k = mix(k, b.y > 1.5 && b.y < 2.5 ? vec3(0.64, 0.616, 0.584) : vec3(0.08, 0.05, 0.04), cut);
         o = vec4(mix(o.rgb, k, c), max(o.a, c));
     }
-    gl_FragColor = vec4(o.rgb * u_dim, o.a * u_alive);
+    gl_FragColor = vec4(tint(o.rgb) * u_dim, o.a * u_alive);
 }`;
 
-/** The BC pages' small pictures: u_page 1 cover stripes, 3 the car, 4 the G-meter (u_dot: its dot), 6 the M setup. */
+/** The BC pages' small pictures, drawn for u_size px: u_page 1 cover stripes, 3 the car, 4 the G-meter (u_dot: its dot), 6 the M setup. */
 const pic = () => HEAD + `uniform float u_page;
 uniform vec2 u_dot;
+uniform vec2 u_size;
 float box(vec2 p, vec2 h, float r) { vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 void main() {
-    vec2 p = (v_uv - 0.5) * u_rect.zw;
+    vec2 p = (v_uv - 0.5) * u_size;
     vec3 col = ${WHITE};
     float a = 0.0;
     if (u_page < 2.0) {
@@ -113,7 +126,7 @@ void main() {
         a = max(a, dot_);
     } else {
         // Setup: four rows of 66 px, an icon and three steps each; u_dot packs the levels, 0..3 each
-        vec2 q = v_uv * u_rect.zw;
+        vec2 q = v_uv * u_size;
         float row = min(floor(q.y / 66.0), 3.0);
         float pack = row < 1.5 ? u_dot.x : u_dot.y;
         float hi = floor(pack / 4.0 + 0.01);
@@ -134,7 +147,15 @@ void main() {
         col = in_ > 0.0 ? mix(vec3(0.42, 0.34, 0.29), ${ORANGE}, step(seg + 0.5, lv)) : col;
         a = max(in_, ic);
     }
-    gl_FragColor = vec4(col * u_dim, a * u_alive);
+    gl_FragColor = vec4(tint(col) * u_dim, a * u_alive);
+}`;
+
+/** The song's cover, its corners rounded. */
+const cover = () => HEAD + `uniform sampler2D u_pic;
+void main() {
+    vec2 h = u_rect.zw * 0.5, q = abs(v_uv * u_rect.zw - h) - h + 12.0;
+    float d = length(max(q, 0.0)) - 12.0;
+    gl_FragColor = vec4(texture2D(u_pic, v_uv).rgb * u_dim, clamp(0.5 - d, 0.0, 1.0) * u_alive);
 }`;
 
 /** BBC BUILT / SHERGILL: white from its coverage picture, and the orange line under it. */
@@ -145,7 +166,7 @@ void main() {
     float x = (p.x - ${line[0].toFixed(1)}) / ${line[2].toFixed(1)};
     float l = step(${line[1].toFixed(1)}, p.y) * step(p.y, ${(line[1] + line[3]).toFixed(1)}) * smoothstep(0.0, 0.25, x) * smoothstep(1.0, 0.8, x);
     vec3 col = mix(mix(${ORANGE}, vec3(1.0, 0.82, 0.68), smoothstep(0.25, 0.8, x)), vec3(1.0), a);
-    gl_FragColor = vec4(col * u_dim, max(a, l) * u_alive);
+    gl_FragColor = vec4(tint(col) * u_dim, max(a, l) * u_alive);
 }`;
 
 /** Parked only: a grid every 100 px and the hood line as measured on an X3, to photograph. */
@@ -154,6 +175,66 @@ const test = () => HEAD + `void main() {
     vec2 g = min(mod(p, 100.0), 100.0 - mod(p, 100.0));
     float l = 1.0 - step(1.0, min(g.x, g.y));
     float h = 1.0 - step(2.0, min(abs(p.x - 960.0), abs(p.y - 360.0)));
-    gl_FragColor = vec4(mix(vec3(0.02), mix(vec3(0.5), ${ORANGE}, h), max(l, h)), u_alive);
+    gl_FragColor = vec4(tint(mix(vec3(0.02), mix(vec3(0.5), ${ORANGE}, h), max(l, h))), u_alive);
 }`;
-module.exports = { plate, band, bars, pic, badge, test, BARS };
+/* ---- the head-up display: black is see-through there ---- */
+/**
+ * The rev band as in the M head-up display of iDrive 7: a white line that climbs at 40 degrees, bends softly and runs on
+ * dead level, the band hanging under it, notches down from the line, the leaning shift boxes over it. 69.8 px per
+ * thousand all along the line (RAIL in hud_view.js has the same figures).
+ * u_rev: revs in thousands (-1 none), boxes lit of six, 1 the last three red / 2 all red, 1 with boxes.
+ */
+const tach = () => HEAD + `uniform vec4 u_rev;
+void main() {
+    vec2 p = u_rect.xy + v_uv * u_rect.zw;
+    vec2 q = p - vec2(287.9, 264.0), g = p - vec2(138.0, 228.0);
+    float phi = atan(-q.x, -q.y);
+    float n, s;
+    if (q.x > 0.0) { n = p.y - 140.0; s = 178.4 + q.x; }
+    else if (phi < 0.698 && q.y < 0.0) { n = 124.0 - length(q); s = 91.9 + (0.698 - phi) * 124.0; }
+    else { n = dot(g, vec2(0.6428, 0.766)); s = dot(g, vec2(0.766, -0.6428)); }
+    float val = s / 69.8;
+    float along = smoothstep(-0.7, 0.7, s + 0.5) * smoothstep(-0.7, 0.7, 558.9 - s);
+    float band = smoothstep(1.6, 2.6, n) * smoothstep(17.0, 16.0, n) * along;
+    float zone = step(7.2, val);
+    float inset = smoothstep(4.6, 5.6, n) * smoothstep(13.4, 12.4, n);
+    vec3 col = mix(vec3(0.27, 0.25, 0.235), vec3(0.62, 0.13, 0.18), zone * inset);
+    col = mix(col, mix(${ORANGE}, ${RED}, zone), step(val, u_rev.x));
+    float a = band;
+    float line = smoothstep(-2.0, -1.0, n) * smoothstep(2.2, 1.2, n) * along;
+    float k = floor(val + 0.5);
+    float px = abs(s - k * 69.8);
+    float major = step(abs(fract(k * 0.5)), 0.1);
+    float depth = mix(8.0, 11.5, major);
+    float tick = smoothstep(0.7, -0.5, px - mix(3.6, 1.0, clamp(n / depth, 0.0, 1.0)) * mix(0.7, 1.0, major)) * step(0.0, n) * step(n, depth) * step(-0.05, val) * step(val, 8.05);
+    float ptr = smoothstep(3.2, 2.2, abs(s - u_rev.x * 69.8)) * step(-5.0, n) * step(n, 21.0) * step(0.0, u_rev.x);
+    float w = max(max(line, tick), ptr);
+    col = mix(col, vec3(1.0), w);
+    a = max(a, w);
+    float bx = p.x - 262.0 - (134.0 - p.y) * 0.95;
+    float cell = floor(bx / 42.6), cx = bx - cell * 42.6;
+    float e = min(min(cx, 36.0 - cx) * 0.725, min(p.y - 111.0, 134.0 - p.y));
+    float in_ = clamp(e + 0.5, 0.0, 1.0) * step(0.0, cell) * step(cell, 8.0) * u_rev.w;
+    float last = step(5.5, cell);
+    float lit = max(step(cell + 0.5, u_rev.y) * (1.0 - last), max(step(1.5, u_rev.z), step(0.5, u_rev.z) * last));
+    vec3 bc = mix(${ORANGE}, ${RED}, max(last, step(1.5, u_rev.z)));
+    float rim = 1.0 - smoothstep(1.3, 2.1, e);
+    vec3 off = mix(vec3(0.62, 0.27, 0.08), vec3(0.72, 0.17, 0.23), last);
+    col = mix(col, mix(off, bc, lit), step(0.001, in_));
+    a = max(a, in_ * max(lit, rim));
+    float gap = u_rev.x * 69.8 - s;
+    float edge = step(2.5, u_acc.w) * band * (1.0 - ptr) * step(3.0, gap) * step(gap, 6.5);
+    gl_FragColor = vec4(mix(tint(col), vec3(0.0), edge), a * u_alive);
+}`;
+/** A picture the app drew (the turn's arrow, the lanes). */
+const picture = () => HEAD + `uniform sampler2D u_pic;
+void main() { vec4 c = texture2D(u_pic, v_uv); gl_FragColor = vec4(c.rgb, c.a * u_alive); }`;
+/** The G-meter's ring and dot; u_dot from the middle, px. */
+const dot = () => HEAD + `uniform vec2 u_dot;
+void main() {
+    vec2 p = (v_uv - 0.5) * u_rect.zw;
+    float ring = 1.0 - smoothstep(0.9, 1.9, abs(length(p) - 29.0));
+    float d = 1.0 - smoothstep(5.5, 6.6, length(p - u_dot));
+    gl_FragColor = vec4(tint(mix(vec3(1.0), ${ORANGE}, d)), max(ring, d) * u_alive);
+}`;
+module.exports = { plate, band, bars, pic, cover, badge, test, tach, picture, dot, BARS };

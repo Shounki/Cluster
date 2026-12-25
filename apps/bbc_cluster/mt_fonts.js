@@ -1,6 +1,6 @@
 'use strict';
 /** mt_fonts.js - the two distance-field faces (tools/bake_font.py). After markwwd/BMW-Apps (MIT). Node 8. */
-const num = require('./mt_font_num'), lbl = require('./mt_font_lbl');
+const num = require('./mt_font_num'), lbl = require('./mt_font_lbl'), sq = require('./mt_font_sq');
 function prepare(f) {
     let px = null;
     f.pixels = () => px || (px = Buffer.from(f.data, 'base64'));
@@ -10,7 +10,7 @@ function prepare(f) {
     Object.keys(f.kerning || {}).forEach((k) => { const v = Math.round(f.kerning[k]); if (v) f.kern[k] = v; });
     return f;
 }
-prepare(num); prepare(lbl);
+prepare(num); prepare(lbl); prepare(sq);
 const codes = (s) => { const o = []; for (const ch of String(s)) o.push(ch.codePointAt(0)); return o; };
 /** Width in px at font size fs. */
 function width(face, str, fs) {
@@ -34,4 +34,4 @@ function fit(face, str, fs, w) {
 }
 const glyphTable = (f) => Object.keys(f.glyphs).map((c) => c + ':' + f.glyphs[c].slice(0, 7).join(',')).join(' ');
 const kerningTable = (f) => Object.keys(f.kern).map((k) => k + ':' + f.kern[k]).join(' ');
-module.exports = { num, lbl, width, fit, glyphTable, kerningTable };
+module.exports = { num, lbl, sq, width, fit, glyphTable, kerningTable };

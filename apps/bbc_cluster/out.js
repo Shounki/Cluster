@@ -17,6 +17,7 @@ const F = require('./mt_fonts');
 const S = require('./shaders');
 const V = require('./view');
 const { mono } = require('./mt_clock');
+const COVER = require('./cover').SIZE;
 let ClusterRender = null;
 try { ClusterRender = require('./cluster_render_client').ClusterRender; } catch (e) { /* tested without it */ }
 
@@ -26,19 +27,30 @@ const PANEL = [0, 0, C.PANEL.w, C.PANEL.h];
 const EFFECTS = [
     { name: 'plateRoad', fs: () => S.plate('road'), rect: PANEL, z: 0, tex: ['u_plate', 'road'] },
     { name: 'plateM', fs: () => S.plate('m'), rect: PANEL, z: 0, tex: ['u_plate', 'm'] },
-    { name: 'bandL', fs: S.band, rect: [286, 90, 226, 500], z: 10 },
-    { name: 'bandR', fs: S.band, rect: [1408, 90, 226, 500], z: 10 },
-    { name: 'bandM', fs: S.band, rect: [1048, 104, 422, 482], z: 10 },
+    { name: 'bandL', fs: S.band, rect: [203, 78, 266, 532], z: 10 },
+    { name: 'bandR', fs: S.band, rect: [1451, 78, 266, 532], z: 10 },
+    { name: 'bandM', fs: S.band, rect: [1040, 86, 432, 516], z: 10 },
     { name: 'minis', fs: S.bars, rect: [0, 0, 8, 8], z: 11 },
     { name: 'bars', fs: S.bars, rect: [0, 0, 8, 8], z: 12 },
     { name: 'foot', fs: S.bars, rect: [0, 0, 8, 8], z: 13 },
     { name: 'pic', fs: S.pic, rect: [0, 0, 8, 8], z: 12 },
+    { name: 'pic2', fs: S.pic, rect: [0, 0, 8, 8], z: 12 },
+    { name: 'cover', fs: S.cover, rect: [0, 0, 8, 8], z: 12, draw: ['u_pic', COVER, COVER] },
     { name: 'badge', fs: () => S.badge(art('badge').a.line), rect: V.badgeRect, z: 12, tex: ['u_badge', 'badge'] },
     { name: 'test', fs: S.test, rect: PANEL, z: 900 },
 ];
 const ARRAYS = { u_a: 'vec4', u_b: 'vec4' };
-const SLOTS = { num: 8, lbl: 18 };             // text layers of each face: what any page needs at once, and a few more
+const SLOTS = { num: 8, lbl: 21 };             // text layers of each face: what any page needs at once, and a few more
 const TEXT_W = 640;
+const PANEL_DEF = { app: C.RENDERER.app, target: C.PANEL.target, effects: EFFECTS, slots: SLOTS };
+/** The head-up display: its own connection, so that trouble there leaves the cluster alone. */
+const HUD_DEF = { app: C.RENDERER.app + '_hud', target: 'hud', slots: { sq: 7, num: 7, lbl: 11 }, effects: [
+    { name: 'tach', fs: S.tach, rect: [122, 106, 560, 146], z: 1 },
+    { name: 'bars', fs: S.bars, rect: [360, 196, 320, 160], z: 2 },
+    { name: 'arrow', fs: S.picture, rect: [372, 226, 110, 110], z: 2, draw: ['u_pic', 110, 110] },
+    { name: 'lanes', fs: S.picture, rect: [494, 284, 150, 48], z: 2, draw: ['u_pic', 150, 48] },
+    { name: 'dot', fs: S.dot, rect: [372, 200, 64, 64], z: 2 },
+] };
 const same = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 1e-4);
 
 class Out extends EventEmitter {
@@ -46,6 +58,7 @@ class Out extends EventEmitter {
         super();
         this.log = o.log; this.now = o.now || mono; this.socket = o.socket || C.RENDERER.socket;
         this.Client = o.Client || ClusterRender;
+        this.def = o.def || PANEL_DEF;
         this.cr = null; this.errors = [];
         this._reset();
     }
@@ -58,7 +71,7 @@ class Out extends EventEmitter {
         if (this.cr) return;
         if (!this.Client) { this.link = 'unsupported'; return; }
         this._reset();
-        const cr = this.cr = new this.Client(C.RENDERER.app, this.socket);
+        const cr = this.cr = new this.Client(this.def.app, this.socket);
         this.link = 'connecting'; this.connectAt = this.now();
         cr.on('ready', () => {
             this.link = cr.texts ? 'ready' : 'unsupported';
@@ -78,7 +91,7 @@ class Out extends EventEmitter {
             } else delete this.bad[n];
             this._judge();
         });
-        cr.on('target', (name, state, holder) => { if (name === C.PANEL.target) { this.target = state; this.holder = holder || ''; } });
+        cr.on('target', (name, state, holder) => { if (name === this.def.target) { this.target = state; this.holder = holder || ''; } });
         cr.on('quarantine', (reason) => { this.quarantine = reason || ''; });
         cr.on('hosting', (target, ev) => { if (target === 'map') this.hostState = ev.state || ''; });
         cr.on('refused', (op, ref, reason) => {
@@ -100,15 +113,15 @@ class Out extends EventEmitter {
     _err(what, reason) { this.errors.push(what + ': ' + reason); if (this.errors.length > 12) this.errors.shift(); this.log.warn('cluster-render: ' + what + ': ' + reason); }
 
     _build() {
-        const cr = this.cr, target = C.PANEL.target, add = (n, ref) => { this.refs[n] = ref; this.names[ref] = n; return ref; };
+        const cr = this.cr, target = this.def.target, add = (n, ref) => { this.refs[n] = ref; this.names[ref] = n; return ref; };
         const fonts = {};
-        [F.num, F.lbl].forEach((f) => {
+        Object.keys(this.def.slots).map((k) => F[k]).forEach((f) => {
             const a = add('atlas ' + f.name, cr.asset({ target, format: 'r8', w: f.w, h: f.h, sampling: 'bilinear' }));
             cr.pixels(a, null, f.pixels());
             fonts[f.name] = add('font ' + f.name, cr.font(a, { line: f.line, glyphs: F.glyphTable(f), kerning: F.kerningTable(f), sdf: f.sdf }));
         });
         const alive = this.alive = add('alive', cr.value({ target, type: 'float', v: 1 }));
-        EFFECTS.forEach((e) => {
+        this.def.effects.forEach((e) => {
             const r = e.rect, ref = add(e.name, cr.effect({ target, klass: 'content', z: e.z, x: r[0], y: r[1], w: r[2], h: r[3], visible: false, fs: e.fs() }));
             cr.uniform(ref, 'u_alive', [1]);
             if (e.tex) {
@@ -116,13 +129,18 @@ class Out extends EventEmitter {
                 cr.pixels(as, null, p.px());
                 cr.bind(ref, e.tex[0], as);
             }
+            if (e.draw) {     // a picture the app draws while it runs: clear at first
+                const as = add('tex ' + e.name, cr.asset({ target, format: 'rgba8', w: e.draw[1], h: e.draw[2], sampling: 'bilinear' }));
+                cr.pixels(as, null, Buffer.alloc(e.draw[1] * e.draw[2] * 4));
+                cr.bind(ref, e.draw[0], as);
+            }
             if (alive) cr.link(ref, 'u_alive', alive);
             this.sent[e.name] = { rect: r.slice(), u: {}, vis: false };
             if (e.rect !== PANEL) this._uniform(e.name, 'u_rect', r);
         });
         let n = 0;
-        ['num', 'lbl'].forEach((face) => {
-            for (let k = 0; k < SLOTS[face]; k++) {
+        Object.keys(this.def.slots).forEach((face) => {
+            for (let k = 0; k < this.def.slots[face]; k++) {
                 const name = 't' + n++;
                 const ref = add(name, cr.text({ target, klass: 'content', z: 30, x: 0, y: 0, w: TEXT_W, h: 40, visible: false, font: fonts[face], max: 32, align: 'left', spacing: 0, size: 40, color: [1, 1, 1, 1], text: '' }));
                 this.slots.push({ name, ref, face, id: null, s: '', key: '', color: null, vis: false, anim: 0, armAt: -1e12 });
@@ -147,19 +165,27 @@ class Out extends EventEmitter {
     apply(view) {
         if (!this.cr) return;
         this.want = {};
+        const off = this.off = view.off || [0, 0];
         Object.keys(view.layers).forEach((n) => {
             const l = view.layers[n], s = this.sent[n];
             this.want[n] = true;
             if (l.rect) {
                 const r = l.rect.map((v) => Math.round(v));
-                if (!same(s.rect, r)) { s.rect = r; this.cr.set(this.refs[n], { x: r[0], y: r[1], w: r[2], h: r[3] }); this._uniform(n, 'u_rect', r); }
+                if (!same(s.rect, r)) { s.rect = r; if (!l.place && !view.off) this.cr.set(this.refs[n], { x: r[0], y: r[1], w: r[2], h: r[3] }); this._uniform(n, 'u_rect', r); }
+            }
+            if (view.off) {        // where it goes on the glass, apart from the place it was laid out at
+                const e = this.def.effects.find((x) => x.name === n), p = (l.place || l.rect || e.rect).map((v, k) => Math.round(v + (k < 2 ? off[k] : 0)));
+                if (!same(s.at, p)) { s.at = p; this.cr.set(this.refs[n], { x: p[0], y: p[1], w: p[2], h: p[3] }); }
             }
             Object.keys(l.u || {}).forEach((u) => this._uniform(n, u, l.u[u]));
         });
+        if (view.acc) this.def.effects.forEach((e) => { if (!e.draw) this._uniform(e.name, 'u_acc', view.acc.u); });
         this._texts(view.texts);
         this._map(view.map);
         this._visible();
     }
+    /** New pixels for a drawn picture (RGBA, whole). */
+    paint(name, px) { if (this.cr) this.cr.pixels(this.refs['tex ' + name], null, px); }
     /** The rev pointer alone, between two whole views. */
     move(layer, v) { if (this.cr && this.want[layer]) this._uniform(layer, 'u_rev', v); }
 
@@ -173,8 +199,8 @@ class Out extends EventEmitter {
                 if (!q) { if (!this.full) { this.full = true; this.log.warn('no text layer left for ' + id); } return; }
                 q.id = id; this.of[id] = q;
             }
-            const f = F[t.face], k = t.fs / f.size, size = Math.round(f.line * k * 100) / 100, h = Math.ceil(size), top = Math.round(t.y - f.ascent * k);
-            const x = Math.round(t.align === 'right' ? t.x - TEXT_W : t.align === 'center' ? t.x - TEXT_W / 2 : t.x), key = [x, top, h, t.align, size].join(' ');
+            const f = F[t.face], k = t.fs / f.size, size = Math.round(f.line * k * 100) / 100, h = Math.ceil(size), top = Math.round(t.y - f.ascent * k) + this.off[1];
+            const x = Math.round(t.align === 'right' ? t.x - TEXT_W : t.align === 'center' ? t.x - TEXT_W / 2 : t.x) + this.off[0], key = [x, top, h, t.align, size].join(' ');
             if (q.key !== key) {
                 q.key = key;
                 this.cr.set(q.ref, { x, y: top, w: TEXT_W, h });
@@ -187,14 +213,14 @@ class Out extends EventEmitter {
     /** Where the phone's map goes in the theme, or null: back to its own place. */
     _map(r) {
         const want = r && this.shown ? JSON.stringify(r) : null;
-        if (want === this.hosted) return;
+        if (want === this.hosted || this.def.target !== C.PANEL.target) return;
         this.hosted = want;
         if (!this.cr.host) return;
         if (r && want) this.cr.host(C.PANEL.target, Object.assign({ target: 'map' }, r)); else { this.cr.unhost('map'); this.hostState = ''; }
     }
     _visible() {
         const cr = this.cr;
-        EFFECTS.forEach((e) => {
+        this.def.effects.forEach((e) => {
             const s = this.sent[e.name], v = e.name === 'test' ? this.testOn && this.shown : this.shown && !this.testOn && !!this.want[e.name];
             if (s.vis !== v) { s.vis = v; cr.set(this.refs[e.name], { visible: v }); }
         });
@@ -207,7 +233,7 @@ class Out extends EventEmitter {
         if (!on) { this._map(null); this.watchdog(false); }
         this._visible();
     }
-    setPreload(on) { if (this.cr && this.preload !== on) { this.preload = on; this.cr.set(this.refs.plateRoad, { preload: on }); } }
+    setPreload(on) { if (this.cr && this.refs.plateRoad && this.preload !== on) { this.preload = on; this.cr.set(this.refs.plateRoad, { preload: on }); } }
 
     /** While shown, re-armed every watchdogArmMs: 1 is held for watchdogHoldMs, then fades to 0 unless it is armed again. */
     watchdog(on) {
@@ -233,4 +259,4 @@ class Out extends EventEmitter {
         return { link: down ? 'down' : this.link, target: this.target, holder: this.holder, quarantine: this.quarantine, layerError: this.layerError, hostState: this.hostState, features: this.features, errors: this.errors.slice(-3), shown: this.shown };
     }
 }
-module.exports = { Out, EFFECTS, SLOTS };
+module.exports = { Out, EFFECTS, SLOTS, HUD_DEF };

@@ -1,8 +1,8 @@
 {
   "id": "bbc_cluster",
   "title": "BBC Cluster",
-  "description": "A Kyalami Orange cluster theme for a manual G82 M4: Road, Sport (M1) and Track (M2) with a roll timer, BC button pages, actual and commanded boost, horsepower and torque, IAT and the phone's map. Needs cluster-render.",
-  "version": "0.2.1",
+  "description": "A Kyalami Orange theme for a manual G82 M4, after iDrive 8: the cluster (Road, Sport on M1, Track on M2), the head-up display and a centre screen with tiles, sport gauges and the car. Needs cluster-render.",
+  "version": "0.6.0",
   "vendor": "custom",
   "loggingId": "OBBC",
   "autostart": true,
@@ -78,7 +78,8 @@
       "_instances": "HMI_CID",
       "playerMetadata": "rs",
       "trackProgress": "rs",
-      "_optional": "now playing"
+      "coverArt": "rs",
+      "_optional": "now playing and its cover"
     },
     "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
       "_instances": "SystemFunctionsInternalTasuInst1",
@@ -89,6 +90,36 @@
         "sendTasuResponse"
       ],
       "_optional": "reading boost and IAT from the engine unit (read requests only, kit/readonly-diag.js)"
+    },
+    "de.bmw.infotainment.navigation.guiding.Guidance": {
+      "_optional": "the next turn on the HUD",
+      "_instances": "Main_Instance",
+      "guidanceState": "rs",
+      "guidingProvider": "rs",
+      "conclusiveDart": "rs",
+      "currentLaneGuiding": "rs"
+    },
+    "de.bmw.infotainment.navigation.guiding.GuidanceEventList": {
+      "_optional": "the next turn on the HUD",
+      "_instances": "Main_Instance",
+      "_methods": [
+        "queryContent"
+      ]
+    },
+    "de.bmw.infotainment.navigation.projectedmodeguiding.ProjectedModeGuiding": {
+      "_optional": "the next turn on the HUD",
+      "_instances": "Main_Instance",
+      "currentLaneGuiding": "rs"
+    },
+    "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
+      "_optional": "the next turn on the HUD",
+      "_instances": "CarPlayManagerInst1",
+      "projectedGuidanceActive": "rs"
+    },
+    "de.bmw.infotainment.sdi.aap.androidautoprojectedmanager.AndroidAutoProjectedManager": {
+      "_optional": "the next turn on the HUD",
+      "_instances": "AndroidAutoProjectedManagerInst1",
+      "projectedGuidanceActive": "rs"
     }
   },
   "screens": [
@@ -140,6 +171,46 @@
       ]
     },
     {
+      "key": "color",
+      "label": "Color (the M4's interior colors)",
+      "type": "choice",
+      "default": "kyalami",
+      "options": [
+        [
+          "kyalami",
+          "Kyalami Orange"
+        ],
+        [
+          "silverstone",
+          "Silverstone"
+        ],
+        [
+          "yasmarina",
+          "Yas Marina Blue"
+        ],
+        [
+          "black",
+          "Black (graphite)"
+        ],
+        [
+          "ivory",
+          "Ivory White"
+        ],
+        [
+          "fjord",
+          "Fjord Blue"
+        ],
+        [
+          "fiona",
+          "Fiona Red"
+        ],
+        [
+          "tartufo",
+          "Tartufo"
+        ]
+      ]
+    },
+    {
       "key": "showRoad",
       "label": "Road look (off: BMW's cluster)",
       "type": "bool",
@@ -156,6 +227,62 @@
       "label": "Track look (off: BMW's cluster)",
       "type": "bool",
       "default": true
+    },
+    {
+      "key": "hud",
+      "label": "Theme on the head-up display",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "hudSpeed",
+      "label": "HUD: draw the theme's own speed too",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "hudX",
+      "label": "HUD position, left or right",
+      "type": "number",
+      "default": 0,
+      "unit": "px",
+      "steps": [
+        -60,
+        -50,
+        -40,
+        -30,
+        -20,
+        -10,
+        0,
+        10,
+        20,
+        30,
+        40,
+        50,
+        60
+      ]
+    },
+    {
+      "key": "hudY",
+      "label": "HUD position, up or down",
+      "type": "number",
+      "default": 0,
+      "unit": "px",
+      "steps": [
+        -60,
+        -50,
+        -40,
+        -30,
+        -20,
+        -10,
+        0,
+        10,
+        20,
+        30,
+        40,
+        50,
+        60
+      ]
     },
     {
       "key": "engineReads",
@@ -320,6 +447,138 @@
         [
           "none",
           "Show --"
+        ]
+      ]
+    },
+    {
+      "key": "tile1",
+      "label": "Home tile 1",
+      "type": "choice",
+      "default": "car",
+      "options": [
+        [
+          "car",
+          "My car"
+        ],
+        [
+          "nav",
+          "Navigation"
+        ],
+        [
+          "media",
+          "Media"
+        ],
+        [
+          "gauges",
+          "Sport gauges"
+        ],
+        [
+          "tires",
+          "Tires"
+        ],
+        [
+          "g",
+          "G-meter"
+        ],
+        [
+          "roll",
+          "Roll timer"
+        ],
+        [
+          "trip",
+          "Trip"
+        ],
+        [
+          "temps",
+          "Temperatures"
+        ]
+      ]
+    },
+    {
+      "key": "tile2",
+      "label": "Home tile 2",
+      "type": "choice",
+      "default": "nav",
+      "options": [
+        [
+          "car",
+          "My car"
+        ],
+        [
+          "nav",
+          "Navigation"
+        ],
+        [
+          "media",
+          "Media"
+        ],
+        [
+          "gauges",
+          "Sport gauges"
+        ],
+        [
+          "tires",
+          "Tires"
+        ],
+        [
+          "g",
+          "G-meter"
+        ],
+        [
+          "roll",
+          "Roll timer"
+        ],
+        [
+          "trip",
+          "Trip"
+        ],
+        [
+          "temps",
+          "Temperatures"
+        ]
+      ]
+    },
+    {
+      "key": "tile3",
+      "label": "Home tile 3",
+      "type": "choice",
+      "default": "media",
+      "options": [
+        [
+          "car",
+          "My car"
+        ],
+        [
+          "nav",
+          "Navigation"
+        ],
+        [
+          "media",
+          "Media"
+        ],
+        [
+          "gauges",
+          "Sport gauges"
+        ],
+        [
+          "tires",
+          "Tires"
+        ],
+        [
+          "g",
+          "G-meter"
+        ],
+        [
+          "roll",
+          "Roll timer"
+        ],
+        [
+          "trip",
+          "Trip"
+        ],
+        [
+          "temps",
+          "Temperatures"
         ]
       ]
     }

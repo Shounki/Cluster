@@ -26,8 +26,12 @@ const Pw = require('./power');
 const { PhoneMap } = require('./map');
 const { Demo } = require('./demo');
 const { Out } = require('./out');
+const { Hud } = require('./hud');
+const { NavFeed } = require('./nav_feed');
+const { Cover } = require('./cover');
+const Accent = require('./accent');
 const T = C.TIMING, num = (v) => typeof v === 'number' && isFinite(v);
-const COLD_C = 3, DME_LINGER = 20000;
+const COLD_C = 3, DME_LINGER = 20000, PICK_MS = 8000;
 
 class Engine extends EventEmitter {
     constructor(o) {
@@ -36,13 +40,14 @@ class Engine extends EventEmitter {
         this.get = (k) => this.settings.get(k);
         this.tele = new Telemetry(this.now); this.m = new MSetup(); this.bc = new BcButton(); this.glide = new Glide('quick'); this.sup = new Gd.Supervisor(T.showHoldMs);
         this.rolls = new Rolls(this.dir, this.log); this.dme = o.dme || new Dme(o.signals, this.log, this.now); this.map = new PhoneMap(this.now); this.power = new Pw.Power();
+        this.hud = new Hud({ log: this.log, now: this.now, socket: this.socket, Out: o.Out }); this.nav = null; this.cover = null; this.painted = {}; this.viewIn = null;
         this.guard = Gd.createErrorGuard({ log: this.log, now: this.now });
         this.guard.onTrip(() => { this.log.error('stopped after repeated errors'); });
         this.guard.onError(() => { if (this.out) { try { this.out.setShown(false, false); } catch (e) { /* hiding anyway */ } } });
         this.pageAt = { road: 'map', sport: 'boost', track: 'roll' };
         this.decision = { show: false, reason: 'starting', close: false };
         this.media = null; this.demo = null; this.test = false; this.out = null; this.killed = false; this.gPeak = null; this.cc = null; this.ccNewAt = null; this.ccSeen = false; this.ccMsg = null; this.door = false; this.wasCold = false;
-        this.lookNow = 'road'; this.stillAt = null; this.glideAt = 0; this.armAt = 0; this.heldUntil = null; this.dmeAt = -1e12; this.ticks = 0;
+        this.lookNow = 'road'; this.stillAt = null; this.glideAt = 0; this.armAt = 0; this.heldUntil = null; this.dmeAt = -1e12; this.ticks = 0; this.gaugesAt = -1e12; this.pickAt = -1e12;
     }
     start() {
         this.startAt = this.now();
@@ -50,6 +55,8 @@ class Engine extends EventEmitter {
         this.sig.start().then(() => this.log.info('signals: ' + JSON.stringify(this.sig.st)), (e) => this.log.error('signals: ' + e));
         if (this.settings.onChange) this.settings.onChange(this.guard.guard('settings', (k) => { if (k === 'enabled' && this.get('enabled') !== false) this.guard.reset(); this._tick(); }));
         this.map.start();
+        this.nav = new NavFeed(this.src, this.log, this.guard.guard); this.nav.start();
+        this.cover = new Cover({ source: this.src, log: this.log, now: this.now, wrap: this.guard.guard }); this.cover.start();
         this.killTimer = setInterval(this.guard.guard('kill file', () => { try { fs.statSync(path.join(this.dir, C.FILES.kill)); this.killed = true; } catch (e) { this.killed = !(e && e.code === 'ENOENT'); } }), T.killPollMs);
         this._loop(0);
         this.log.info('BBC Cluster started');
@@ -57,6 +64,9 @@ class Engine extends EventEmitter {
     stop() {
         this.stopped = true; clearTimeout(this.timer); clearInterval(this.killTimer); this.map.stop();
         if (this.sig) this.sig.stop();
+        if (this.nav) this.nav.stop();
+        if (this.cover) this.cover.stop();
+        this.hud.stop();
         if (this.out) this.out.stop();
         this.out = null;
     }
@@ -84,8 +94,14 @@ class Engine extends EventEmitter {
             case 'statusActualValueTorque2': { const x = Pw.decode(v); t.set('torque', x); this.power.feed(x, t.get('rpm'), now); break; }
             case 'statusGearboxDrive': { const g = D.gearbox(v); this.boxGear = g.gear !== null && g.gear !== 0; t.set('stage', g.stage); if (g.gear !== null || !this.selGear) t.set('gear', g.gear); this.gearRaw = JSON.stringify(v); break; }
             case 'DataPowerTrain2': { const g = D.gearSelection(v); this.selGear = !!(g && g.gear); if (!this.boxGear && g) t.set('gear', g.gear); break; }
-            case 'controlDisplayMSystems': if (this.m.feed(v)) this.log.info('M setup: ' + (this.m.m ? 'M' + this.m.m : 'none') + ' | ' + this.m.raw); break;
-            case 'VehicleCondition': { const c = v && v.statusConditionVehicle, n = c && typeof c === 'object' ? c.value : c; if ((num(n) && n >= 1 && n <= 5) || /^(PARKEN|STANDFUNKTIONEN|WOHNEN)/.test(String(c && c.name || c))) { this.m.reset(); this.power.reset(); } break; }
+            case 'controlDisplayMSystems': {
+                const was = this.m.m;
+                if (this.m.feed(v)) this.log.info('M setup: ' + (this.m.m ? 'M' + this.m.m : 'none') + ' | ' + this.m.raw);
+                // the last thing asked for wins: an M button takes over from a look picked by hand
+                if (this.m.m !== was && ['road', 'sport', 'track'].indexOf(this.get('look')) >= 0) this.settings.set('look', 'm');
+                break;
+            }
+            case 'VehicleCondition': { const c = v && v.statusConditionVehicle; if (this.m.condition(c && typeof c === 'object' ? (c.value === undefined ? c.name : c.value) : c)) this.power.reset(); break; }
             case 'statusRangeTankStatus': { const x = D.tank(v); t.set('fuelL', x.fuelL); t.set('rangeKm', x.rangeKm); break; }
             case 'statusBordcomputerAverage': { const x = D.bcAverage(v); t.set('consumption', x.consumption); t.set('avgSpeed', x.avgSpeed); break; }
             case 'statusBordcomputerTravelData': { const x = D.bcTravel(v); t.set('tripKm', x.tripKm); break; }
@@ -144,6 +160,7 @@ class Engine extends EventEmitter {
         const title = ti ? ti[0] : '', artist = ar && ar !== ti ? ar[0] : '';
         if (!this.media || this.media.title !== title) this.media = { title, artist, elapsed: 0, total: 0 };
         this.media.artist = artist;
+        if (this.cover) this.cover.track(title ? title + '\n' + artist : '');
     }
     _progress(v) {
         const e = Number(v && v.elapsed), n = Number(v && v.total);
@@ -158,6 +175,7 @@ class Engine extends EventEmitter {
         if (!this.decision.show && !this.demo) return;
         const l = V.pagesFor(this.lookNow), i = l.indexOf(this.pageAt[this.lookNow]);
         this.pageAt[this.lookNow] = l[(i + 1) % l.length];
+        this.pickAt = this.now();
     }
 
     /* ---- the decision ---- */
@@ -191,19 +209,23 @@ class Engine extends EventEmitter {
         const d = this.decision = this.sup.decide(this._state(now), now);
         if (d.close) { if (this.out) { this.out.stop(); this.out = null; } } else if (!this.out) { this.out = new this.OutClass({ log: this.log, now: this.now, socket: this.socket }); this.out.start(); }
         this.map.hostState = this.out ? this.out.hostState : '';
-        const page = this.pageAt[this.lookNow], boost = page === 'boost' || page === 'roll';
-        if (boost && d.show) this.dmeAt = now;
-        if (page === 'boost' && d.show && !(t.validAt('torque') !== null && now - t.validAt('torque') < 250)) this.sig.poll('torque');
+        // the HUD has the boost in every Sport and Track page, the centre screen's gauges when they are open
+        const page = this.pageAt[this.lookNow], boost = page === 'boost' || page === 'roll' || (this.lookNow !== 'road' && !!this.hud.out) || now - this.gaugesAt < 1000;
+        if (boost && (d.show || now - this.gaugesAt < 1000)) this.dmeAt = now;
+        if ((page === 'boost' && d.show || now - this.gaugesAt < 1000) && !(t.validAt('torque') !== null && now - t.validAt('torque') < 250)) this.sig.poll('torque');
         this.dme.tick(this.get('engineReads') !== false && !this.demo && now - this.dmeAt < DME_LINGER && t.get('rpm') > 400);
         // stepping aside is never put off to a later tick
         if (this.out && !d.show && this.out.shown) this.out.setShown(false, false);
         if (this.out && (d.show || d.reason === 'hold' || this.ticks % 8 === 0)) this.out.batch(() => {
             this.view = this._view(now);
+            const c = this.cover;
+            if (c && c.img && (this.painted.out !== this.out || this.painted.id !== c.id)) { this.painted = { out: this.out, id: c.id }; this.out.paint('cover', c.img); }
             this.out.setPreload(true);
             this.out.setShown(d.show, this.test);
             this.out.apply(this.view);
             if (d.show && now - this.armAt >= T.watchdogArmMs) { this.armAt = now; this.out.watchdog(true); }
         });
+        this.hud.tick(this.get('hud') !== false, d.show && !this.test && this.out && this.out.state().target === 'shown', this.viewIn);
         const key = d.reason + this.lookNow;
         if (key !== this.key || this.ticks % 30 === 0) { if (key !== this.key) this.log.info('status: ' + (d.show ? 'showing ' + this.lookNow : d.reason)); this.key = key; this.emit('status'); }
     }
@@ -229,9 +251,14 @@ class Engine extends EventEmitter {
         const night = this.get('nightDim') !== false && this.tele.get('dayNight') === 'night';
         let i = {
             look: this.lookNow, page, index: pages.indexOf(page), count: pages.length, t: T_, rpm: this._rpm(now), roll: { a: this.rolls.get('a', now), b: this.rolls.get('b', now) },
-            boost: this.dme.get(), power: this.power.get(this.tele.get('rpm'), now), media: this.media, mapUp: this.map.up(), mapText: this.map.text(), levels: rows.levels, saved: rows.saved, m: this.m.m, clock: this._clock(now), gPeak: this.gPeak,
+            boost: this.dme.get(), power: this.power.get(this.tele.get('rpm'), now), media: this.media, cover: !!(this.cover && this.cover.img), mapUp: this.map.up(), mapText: this.map.text(), levels: rows.levels, saved: rows.saved, m: this.m.m, clock: this._clock(now), gPeak: this.gPeak,
         };
         if (this.demo) { const d = this.demo.values(now); i = Object.assign(i, { saved: false }, d, { t: Object.assign({}, T_, d.t), demo: true }); }
+        i.nav = this.demo ? { show: null, metres: null, giveWay: false } : this.nav ? this.nav.get() : { show: null, metres: null, giveWay: false };
+        i.picked = now - this.pickAt < PICK_MS;      // a page just asked for: a near turn waits
+        i.acc = Accent.get(this.get('color'));
+        i.opt = { speed: this.get('hudSpeed') === true, x: Number(this.get('hudX')) || 0, y: Number(this.get('hudY')) || 0 };
+        this.viewIn = i;
         return V.build(Object.assign(i, { dim: night ? 0.72 : 1, blink: Math.floor(now / T.flashMs) % 2 === 0, gearWin: C.GEAR_WINDOW[this.get('gearWindow')] || C.GEAR_WINDOW.wide }));
     }
     _clock(now) {
@@ -241,6 +268,8 @@ class Engine extends EventEmitter {
         return (h % 12 || 12) + ':' + ('0' + m % 60).slice(-2) + (h < 12 ? ' AM' : ' PM');
     }
     /* ---- the centre screen's buttons ---- */
+    /** The centre screen's data: the same values as the cluster's; gauges: boost and torque are wanted now. */
+    glance(gauges) { const now = this.now(); if (gauges) this.gaugesAt = now; if (!this.viewIn || !this.decision.show) this._view(now); return this.viewIn; }
     startDemo() { if (!this._parked(this.now())) return 'The demo plays only while the car stands still'; this.test = false; this.demo = new Demo(this.now()); return ''; }
     stopDemo() { this.demo = null; }
     testPattern(on) { if (on && !this._parked(this.now())) return 'The test pattern shows only while the car stands still'; this.demo = null; this.test = !!on; return ''; }
@@ -251,8 +280,8 @@ class Engine extends EventEmitter {
             lines: [
                 ['M buttons', this.m.seen ? (this.m.m ? 'M' + this.m.m + ' on' : 'off') : 'not seen yet: press M1 or M2 once'], ['M signal', this.m.raw.slice(0, 150) || 'nothing yet'], ['', this.m.raw.slice(150)],
                 ['Renderer', o ? o.link + ', panel ' + o.target + (o.errors.length ? ' | ' + o.errors[o.errors.length - 1] : '') : 'off'], ['BC button', this.bc.available() ? 'seen, ' + this.bc.clicks + ' presses' : 'not seen yet'],
-                ['Boost, torque', (this.tele.get('torque') === null ? 'no torque from the car' : Math.round(this.tele.get('torque')) + ' Nm') + ' | ' + this.dme.state + (b.actual !== null ? ', ' + b.actual.toFixed(1) + ' / ' + (b.target === null ? '--' : b.target.toFixed(1)) + ' psi' : '')], ['Phone map', this.map.text()],
-                ['Gear', this.gearRaw || 'the car sends none: estimated'], ['Signals', this.sig ? Object.keys(this.sig.st).filter((k) => this.sig.st[k] !== 'ok').join(', ') || 'all subscribed' : ''],
+                ['Boost, torque', (this.tele.get('torque') === null ? 'no torque from the car' : Math.round(this.tele.get('torque')) + ' Nm') + ' | ' + this.dme.state + (b.actual !== null ? ', ' + b.actual.toFixed(1) + ' / ' + (b.target === null ? '--' : b.target.toFixed(1)) + ' psi' : '')], ['Phone map', this.map.text()], ['HUD, route', this.hud.why + ' | ' + (this.nav ? this.nav.state : '')],
+                ['Song cover', this.cover ? this.cover.text : ''], ['Gear', this.gearRaw || 'the car sends none: estimated'], ['Signals', this.sig ? Object.keys(this.sig.st).filter((k) => this.sig.st[k] !== 'ok').join(', ') || 'all subscribed' : ''],
             ],
         };
     }
